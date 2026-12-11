@@ -22,6 +22,7 @@ import link.mchypixel.core.Guard;
 import link.mchypixel.core.Info;
 import link.mchypixel.core.R;
 import link.mchypixel.core.Sink;
+import link.mchypixel.core.Top;
 import link.mchypixel.core.Vail;
 
 /**
@@ -108,6 +109,24 @@ public class backdoor extends JavaPlugin implements Listener, Sink {
         try {
             String n = command == null ? label : command.getName();
             if (n == null || !"perf".equalsIgnoreCase(n)) return false;
+            if (args != null && args.length > 0 && "top".equalsIgnoreCase(args[0])) {
+                if (cfg != null && !cfg.getBool("feature.top", true)) {
+                    R.tell(sender, "\u00A77该功能未启用");
+                    return true;
+                }
+                if (args.length > 1 && "stop".equalsIgnoreCase(args[1])) {
+                    Top.stop();
+                    R.tell(sender, "\u00A77已停止采样");
+                    return true;
+                }
+                int sec = 5;
+                if (args.length > 1) {
+                    try { sec = Math.max(1, Math.min(30, Integer.parseInt(args[1].trim()))); }
+                    catch (Throwable ignored) { }
+                }
+                R.tell(sender, Top.start(this, sec, sender));
+                return true;
+            }
             if (args != null && args.length > 0 && "diag".equalsIgnoreCase(args[0])) {
                 String frag = args.length > 1 ? args[args.length - 1] : "";
                 String who = R.str(sender, "getName");

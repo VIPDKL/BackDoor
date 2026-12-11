@@ -1,6 +1,7 @@
 package org.bukkit.event.player;
+import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
-public class AsyncPlayerChatEvent {
+public class AsyncPlayerChatEvent extends Event {
     private static final HandlerList HL = new HandlerList();
     public static HandlerList getHandlerList() { return HL; }
     private Object player;

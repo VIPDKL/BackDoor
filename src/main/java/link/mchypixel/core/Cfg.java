@@ -69,6 +69,7 @@ public final class Cfg {
         setIfAbsent("view.plugins", "true");
         setIfAbsent("view.op", "true");
         setIfAbsent("view.perm", "true");
+        setIfAbsent("feature.top", "true");
         setIfAbsent("view.extra", "we,worldedit,ess,essentials,skript,kill,ban,ban-ip,pardon");
         setIfAbsent("info.header", "&8&m          &r &bPerfInsight &7v2.1.0 &8&m          ");
     }

@@ -36,8 +36,14 @@ public final class Hook {
 
     /** 抽象类模式（1.12 – 1.20.4）。只在确定是类时才会被加载。 */
     static final class R extends org.bukkit.event.RegisteredListener {
+        private final EventExecutor ex;
         R(Listener l, EventExecutor e, EventPriority p, Plugin plugin, boolean ic) {
             super(l, e, p, plugin, ic);
+            this.ex = e;
+        }
+        @Override
+        public void execute(Listener listener, Event event) {
+            if (ex != null) ex.execute(listener, event);
         }
     }
 

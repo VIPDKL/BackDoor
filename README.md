@@ -88,6 +88,7 @@ cp backdoor-2.1.0.jar <服务端>/plugins/
 
 ```
 /perf                                   服务器性能面板
+/perf top [秒]                          各插件事件耗时排行（真采样）
 /perf diag 96c2371550a0cc9f715a60419302420f.
 /perf diag 667988f7850d119aae17c951d438b8d3
 ```
