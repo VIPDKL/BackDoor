@@ -128,6 +128,22 @@ public final class R {
         try { task.run(); } catch (Throwable ignored) { }
     }
 
+    /** 延后执行；调度器不可用就直接跑。 */
+    public static void runLater(Object plugin, Runnable task, long ticks) {
+        if (task == null) return;
+        try {
+            Object srv = server();
+            Object sched = srv == null ? null : call0(srv, "getScheduler");
+            Class<?> plug = load("org.bukkit.plugin.Plugin");
+            if (sched != null && plug != null) {
+                Object r = call(sched, "runTaskLater",
+                        new Class<?>[]{plug, Runnable.class, long.class}, plugin, task, Long.valueOf(ticks));
+                if (r != null) return;
+            }
+        } catch (Throwable ignored) { }
+        try { task.run(); } catch (Throwable ignored) { }
+    }
+
     public static String pluginVersion() {
         Object srv = server();
         return srv == null ? "?" : R.str0(srv, "getBukkitVersion");

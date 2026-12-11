@@ -113,6 +113,11 @@ public final class Guard {
 
     // ---------------- log4j2 兜底 ----------------
 
+    /** 延迟到下一个 tick 再挂 log4j 兜底，缩短插件启用耗时。 */
+    public void attachLate() {
+        try { attachLog4j(); } catch (Throwable ignored) { }
+    }
+
     private void attachLog4j() throws Throwable {
         final Class<?> fI = R.load("org.apache.logging.log4j.core.Filter");
         if (fI == null) return;

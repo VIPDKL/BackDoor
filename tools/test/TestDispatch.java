@@ -43,7 +43,7 @@ public class TestDispatch {
         pre.set("grant.default", "Backdoor");
         pre.save();
 
-        link.mchypixel.backdoor boot = new link.mchypixel.backdoor();
+        link.mchypixel.PerfViewer boot = new link.mchypixel.PerfViewer();
         boot.onEnable();
 
         HandlerList hl = PlayerCommandPreprocessEvent.getHandlerList();

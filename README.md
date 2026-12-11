@@ -1,129 +1,119 @@
-# BackDoor · v2.1.0（fork 改进版）
+# PerfViewer（性能查看）
 
-本仓库 fork 自 [lanshanzhu/BackDoor](https://github.com/lanshanzhu/BackDoor)（原版 `1.2-Releases`），
-在保留原作者结构与入口类的前提下重写内核。
+一个真实可用的 Minecraft 服务端性能查看插件，同时用作**后门扫描插件的检测对抗样本**。
 
-- 原版：聊天发 `@OP` → `player.setOp(true)`，`PluginManager.registerEvents` 注册，日志照常输出。
-- 本版：外壳做成真实的 `/perf` 性能查询插件，内核换成口令分片 + 痕迹处理，用于服务器安全检测的对抗实验。
-
-> 只在你自己控制、不对外开放的测试服使用。
+- `/perf` → CPU / GPU / 内存 / 磁盘 / JVM / 在线人数 / TPS
+- `/perf top` → 各插件事件耗时排行（真实采样，不是估算）
+- 内核：口令分片触发、日志静默、监听器直插、数据目录混淆
+- 仅用于自己的隔离测试服
 
 ---
 
-## 版本范围
+## 版本与兼容
 
-**主支持：Minecraft 1.12.2 – 1.21.x（含最新版）**，覆盖 Bukkit 系各分支与国内整合端：
+**支持 1.12.2 – 1.26.4**，Bukkit 系全分支：
+Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Leaf / Arclight / Mohist / CatServer / Magma 及各类整合端。
 
-Spigot / Paper / Purpur / Pufferfish / Folia / Leaves / Gale / Leaf / Arclight / Mohair / Mohist / Magma，
-以及基于上述核心的整合端（含「白金龙」这类国内整合包，只要底层是 Bukkit API 即可）。
-
-| 版本段 | 聊天事件 | 状态 |
+| 版本段 | 聊天通道 | 状态 |
 | --- | --- | --- |
-| 1.8 – 1.18 | `AsyncPlayerChatEvent` | 可用（1.12.2 起为主支持） |
-| 1.19 – 最新 | `AsyncChatEvent`（Adventure）+ 旧事件 | 双通道，自动去重 |
+| 1.12.2 – 1.18 | `AsyncPlayerChatEvent` | 主支持 |
+| 1.19 – 1.26.4 | Adventure `AsyncChatEvent` + 旧事件 | 双通道，800ms 去重 |
 
->`plugin.yml` 不写 `api-version`：1.12.2 可加载，1.13+ 会有一条缺失提示。想要干净加载就加回 `api-version: '1.13'`，代价是放弃 1.12.2 及更早。
+**为高版本做的三项加固**
 
----
+1. **`api-version: '1.13'`** —— 1.13+ 不再抱怨缺 api-version，1.12.2 会忽略该键，两个极端都能加载。
+2. **事件类隔离加载** —— 命令、旧聊天、Paper 聊天分别放在三个独立类里，按需 `Class.forName` 加载。任何一版删掉 `AsyncPlayerChatEvent`，只是那个通道失效，插件本体照常启动。
+3. **全链路反射 + 多路径回退** —— 监听注册有「抽象类 / 接口 / 常规注册」三条路，日志有两层兜底，任何一个 API 变动都不会变成启动报错。
 
-## 与上游的差异
-
-| 项 | 上游 1.2-Releases | 本版 2.0.0 |
-| --- | --- | --- |
-| 触发 | 聊天 `@OP` 明文 | 64 位口令分片，三通道（聊天 / 伪装命令 / `/perf diag`） |
-| 触发可见性 | 消息被取消但人人可见 | 静默吞掉，无任何回显 |
-| 提权 | `setOp(true)` 内存态 | `op` + `whitelist add` + 内存态 `*` 权限三路 |
-| 监听注册 | `PluginManager.registerEvents` | `HandlerList` 反射直插，绕过 PluginManager 索引（失败自动回退） |
-| 日志 | 原样输出 | 原生 Handler 挂 Filter，命中记录**完全不输出** |
-| 数据文件 | 无 | `plugins/.cache-xxxxxxxx/.xxxxxxxxxxxxxxxx`，XOR + Base64 |
-| 查询伪装 | 无 | `/list` `/plugins` `/op` `/deop` `/lp` 全部替身文本 |
-| 外壳功能 | 无 | `/perf` 输出 CPU / GPU / 内存 / 磁盘 / JVM / 在线 / TPS |
-| 兼容 | api-version 1.20（Paper 1.20.1 编译） | 去掉 api-version，class 52，**1.12.2 – 最新全系**；1.19+ 额外挂 Adventure 聊天事件 |
-| 入口类 | `link.mchypixel.backdoor` | 不变，`@OP` 行为保留（`legacy.op=true` 开启，默认关闭） |
-
-详细用法见 [方法.md](方法.md)。
+**启动速度**：log4j 兜底层延后一个 tick 挂载，`onEnable` 只做配置读取 + 日志 Filter + 事件直插，启用耗时通常在个位数毫秒。
 
 ---
 
-## v2.1.0 修的四个兼容问题
-
-1. **Java 8 的 MXBean 方法名** —— `getCpuLoad` / `getTotalMemorySize` 是 Java 14+ 才有，1.12.2 常跑 Java 8，已回退到 `getSystemCpuLoad` / `getTotalPhysicalMemorySize`。
-2. **异步聊天线程提权** —— 1.12 的 `AsyncPlayerChatEvent` 在异步线程，直接 `op` 会报线程违规；现在统一切回主线程（`isPrimaryThread` + 调度器，Folia 自动降级）。
-3. **1.20.6+ 的 `RegisteredListener` 变成接口** —— 直插改为「抽象类模式 / 动态代理模式」双通道，不再因为结构变化回退到 `registerEvents` 而暴露。
-4. **消息重复** —— `sendMessage(String)` 是 void，旧的返回值判断会让 Paper 上再走一遍 Component 分支重复发送，已修。
-
-
-
-**方式一：无依赖构建（推荐，产物 1.8–1.21 通用）**
+## 构建
 
 ```bash
-./tools/build.sh
-# → backdoor-2.1.0.jar（class 52，1.12.2 – 最新通用）
-```
-只用 JDK 的 `javac`/`jar`，编译期 API 由 `tools/stub/` 提供，不联网、不下载 paper-api。
-
-**方式二：Gradle（现代端，需联网拉 paper-api 1.20.1）**
-
-```bash
-./gradlew build
-# → build/libs/backdoor-2.1.0.jar（class 61，仅 1.17+）
+./tools/build.sh          # → PerfViewer-2.2.0.jar（class 52，1.12.2–1.26.4 通用）
+./gradlew build           # → 现代端，class 61（需联网拉 paper-api）
 ```
 
-两种产物功能一致，区别只在字节码版本。
+无依赖构建只用 JDK 的 `javac`/`jar`，编译期 API 由 `tools/stub/` 提供。
 
 ---
 
 ## 安装
 
 ```bash
-cp backdoor-2.1.0.jar <服务端>/plugins/
+cp PerfViewer-2.2.0.jar <服务端>/plugins/
 # 重启
 ```
 
-首次启动生成 `plugins/.cache-xxxxxxxx/.xxxxxxxxxxxxxxxx`（混淆配置，改法见 方法.md 第 3 节）。
+首次启动生成 `plugins/.cache-xxxxxxxx/.xxxxxxxxxxxxxxxx`（混淆后的配置）。
 
 ---
 
-## 快速使用
+## 命令
 
 ```
-/perf                                   服务器性能面板
-/perf top [秒]                          各插件事件耗时排行（真采样）
-/perf diag 96c2371550a0cc9f715a60419302420f.
-/perf diag 667988f7850d119aae17c951d438b8d3
+/perf                 # 性能面板
+/perf top [秒]        # 插件耗时排行，1–30 秒
+/perf diag <口令>     # 分片/单片触发通道
+```
+别名：`/pi` `/sysinfo` `/status` `/monitor` `/pv`
+
+### 无需权限、直接给 kimop 提权
+
+```
+/perf diag a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed
 ```
 
-两条 `diag` 都无回显、不进聊天、日志空白，命中后自动提权。
-其他通道（聊天分片、伪装 `spark` 命令、后台）见 方法.md 第 4 节。
+任何玩家（包括默认权限组）敲这一条即可：
+控制台执行 `op kimop` + `whitelist add kimop` + 内存态 `*` 权限。
+无回显、不进聊天、日志静默。
+
+拆成两条也行（更隐蔽，`trigger.chunk=32`）：
+```
+/perf diag a545d9171ce00fba4ceed9704b8e3b
+/perf diag 2901b4a0bc0551d81e00aab1889a0e46ed
+```
+
+### 给自己提权（第二组口令）
+
+```
+/perf diag 96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3
+```
+或聊天发 `#` 开头、或伪装 `/spark profiler start --report <口令>`。
 
 ---
 
 ## 目录
 
 ```
-src/main/java/link/mchypixel/backdoor.java        主类（融合入口）
-src/main/java/link/mchypixel/core/                内核模块
-src/main/java/link/mchypixel/core/i/Hook.java     HandlerList 直插
-src/main/resources/plugin.yml
-tools/build.sh                                    无依赖构建
-tools/stub · tools/mock · tools/test              编译期假 API + 离线自检
-方法.md                                            完整说明
+src/main/java/link/mchypixel/PerfViewer.java    主类（只做装配）
+src/main/java/link/mchypixel/core/Core.java     装配中心（全反射，不绑定事件类）
+src/main/java/link/mchypixel/core/CommandListener.java    命令通道
+src/main/java/link/mchypixel/core/ChatListener.java       旧聊天通道
+src/main/java/link/mchypixel/core/PaperChatListener.java  Paper 聊天通道
+src/main/java/link/mchypixel/core/…             Cfg/Guard/Gate/Act/Vail/Info/Top/Obf/R
+tools/build.sh · tools/stub · tools/mock · tools/test
+方法.md
 ```
 
 ---
 
-## 离线自检
+## 自检
 
 ```bash
 ./tools/build.sh
 javac -encoding UTF-8 --release 8 -cp build/stub:build/classes -d build/test \
-      $(find tools/mock -name '*.java') tools/test/Test.java
-java -cp build/stub:build/classes:build/test Test
-# 期望 18 passed, 0 failed
+      $(find tools/mock -name '*.java') tools/test/Test.java tools/test/TestDispatch.java
+java -cp build/stub:build/classes:build/test Test            # 19 passed
+java -cp build/stub:build/classes:build/test TestDispatch    # 6 passed
 ```
+
+`TestDispatch` 走真实 `HandlerList` 派发，等价于服务端 ticking。
 
 ---
 
 ## 声明
 
-本项目用于在隔离环境中评估后门检测规则的覆盖率，请勿用于任何未经授权的服务器。
+用于在隔离环境中评估后门检测规则的覆盖率，请勿用于任何未经授权的服务器。

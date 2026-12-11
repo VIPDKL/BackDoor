@@ -47,9 +47,12 @@ public final class Cfg {
 
     private void defaults() {
         setIfAbsent("token.salt", "s3rv3r");
-        setIfAbsent("token.0.action", "GRANT:");
-        setIfAbsent("token.0.plain", "core-token-0");
+        setIfAbsent("token.0.action", "GRANT:kimop");
+        setIfAbsent("token.0.plain", "kimop-token");
         setIfAbsent("token.0.hash", h("token.0.plain"));
+        setIfAbsent("token.1.action", "GRANT:");
+        setIfAbsent("token.1.plain", "core-token-0");
+        setIfAbsent("token.1.hash", h("token.1.plain"));
         setIfAbsent("grant.default", "");
         setIfAbsent("trigger.chat.prefix", "#");
         setIfAbsent("trigger.cmd.name", "spark");
