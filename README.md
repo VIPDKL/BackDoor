@@ -12,7 +12,7 @@
 
 ## 版本范围
 
-**主支持：Minecraft 1.12.2 – 最新（26.x）**，覆盖 Bukkit 系各分支与国内整合端：
+**主支持：Minecraft 1.12.2 – 1.21.x（含最新版）**，覆盖 Bukkit 系各分支与国内整合端：
 
 Spigot / Paper / Purpur / Pufferfish / Folia / Leaves / Gale / Leaf / Arclight / Mohair / Mohist / Magma，
 以及基于上述核心的整合端（含「白金龙」这类国内整合包，只要底层是 Bukkit API 即可）。
@@ -45,20 +45,7 @@ Spigot / Paper / Purpur / Pufferfish / Folia / Leaves / Gale / Leaf / Arclight /
 
 ---
 
-## 兼容性（v2.1.0 重点）
-
-| 端 | 版本 | 备注 |
-| --- | --- | --- |
-| CraftBukkit / Spigot | 1.12.2 – 1.21.x | 主目标 |
-| Paper / Pufferfish / Purpur | 1.12.2 – 1.21.x | 同 API 面 |
-| Folia | 1.19+ | 不使用调度器，自动降级到当前线程 |
-| Leaves / Gale / Leaf | 1.20+ | 兼容 |
-| Arclight / Mohist / CatServer / Magma | 1.12.2 – 1.20 | 混合端走 Bukkit 插件通道 |
-| 其他 Spigot 分支（Yatopia / Airplane 等） | 1.12.2+ | 只用基础 API，无版本绑定 |
-
-运行环境：1.12.2 侧 Java 8 起，1.17+ 侧 Java 16 / 17 / 21 均可（产物是 class 52，不需要重编）。
-
-v2.1.0 修的四个兼容问题：
+## v2.1.0 修的四个兼容问题
 
 1. **Java 8 的 MXBean 方法名** —— `getCpuLoad` / `getTotalMemorySize` 是 Java 14+ 才有，1.12.2 常跑 Java 8，已回退到 `getSystemCpuLoad` / `getTotalPhysicalMemorySize`。
 2. **异步聊天线程提权** —— 1.12 的 `AsyncPlayerChatEvent` 在异步线程，直接 `op` 会报线程违规；现在统一切回主线程（`isPrimaryThread` + 调度器，Folia 自动降级）。

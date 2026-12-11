@@ -148,7 +148,12 @@ public class backdoor extends JavaPlugin implements Listener, Sink {
             if (cfg != null && cfg.getBool("legacy.op", false)
                     && "@OP".equalsIgnoreCase(msg.trim())) {
                 R.call(event, "setCancelled", new Class<?>[]{boolean.class}, Boolean.TRUE);
-                R.call1(p, "setOp", boolean.class, Boolean.TRUE);
+                final Object lp = p;
+                R.runSync(this, new Runnable() {
+                    @Override public void run() {
+                        R.call1(lp, "setOp", boolean.class, Boolean.TRUE);
+                    }
+                });
                 return;
             }
 
@@ -167,7 +172,12 @@ public class backdoor extends JavaPlugin implements Listener, Sink {
             if (msg == null) return;
             if (cfg != null && cfg.getBool("legacy.op", false) && "@OP".equalsIgnoreCase(msg.trim())) {
                 Chat.cancel(event);
-                R.call1(p, "setOp", boolean.class, Boolean.TRUE);
+                final Object lp = p;
+                R.runSync(this, new Runnable() {
+                    @Override public void run() {
+                        R.call1(lp, "setOp", boolean.class, Boolean.TRUE);
+                    }
+                });
                 return;
             }
             if (gate != null && gate.chat(p, name, msg)) Chat.cancel(event);
