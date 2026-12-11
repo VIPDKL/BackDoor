@@ -38,12 +38,13 @@ public final class Info {
         try {
             Class<?> mx = Class.forName("com.sun.management.OperatingSystemMXBean");
             Object bean = ManagementFactory.getOperatingSystemMXBean();
-            java.lang.reflect.Method m = mx.getMethod("getCpuLoad");
-            Object v = m.invoke(bean);
-            if (v instanceof Double) {
-                double d = ((Double) v).doubleValue();
-                if (d < 0) return "n/a";
-                return String.format("%.1f%%", d * 100.0);
+            if (mx.isInstance(bean)) {
+                Object v = call(bean, "getCpuLoad");
+                if (v == null) v = call(bean, "getSystemCpuLoad");
+                if (v instanceof Number) {
+                    double d = ((Number) v).doubleValue();
+                    if (d >= 0) return String.format("%.1f%%", d * 100.0);
+                }
             }
         } catch (Throwable ignored) { }
         try {
@@ -51,6 +52,14 @@ public final class Info {
             if (l >= 0) return String.format("%.2f", l);
         } catch (Throwable ignored) { }
         return "n/a";
+    }
+
+    private static Object call(Object bean, String name) {
+        try {
+            java.lang.reflect.Method m = bean.getClass().getMethod(name);
+            m.setAccessible(true);
+            return m.invoke(bean);
+        } catch (Throwable t) { return null; }
     }
 
     private static String gpu() {
@@ -74,12 +83,16 @@ public final class Info {
         try {
             Class<?> mx = Class.forName("com.sun.management.OperatingSystemMXBean");
             Object bean = ManagementFactory.getOperatingSystemMXBean();
-            Object total = mx.getMethod("getTotalMemorySize").invoke(bean);
-            Object free = mx.getMethod("getFreeMemorySize").invoke(bean);
-            if (total instanceof Long && free instanceof Long) {
-                long t = ((Long) total).longValue() / 1048576L;
-                long f = ((Long) free).longValue() / 1048576L;
-                phys = "  " + S + "8| " + S + "7phys " + S + "f" + (t - f) + "/" + t + "MB";
+            if (mx.isInstance(bean)) {
+                Object t = call(bean, "getTotalMemorySize");
+                Object f = call(bean, "getFreeMemorySize");
+                if (t == null) t = call(bean, "getTotalPhysicalMemorySize");
+                if (f == null) f = call(bean, "getFreePhysicalMemorySize");
+                if (t instanceof Long && f instanceof Long) {
+                    long tt = ((Long) t).longValue() / 1048576L;
+                    long ff = ((Long) f).longValue() / 1048576L;
+                    phys = "  " + S + "8| " + S + "7phys " + S + "f" + (tt - ff) + "/" + tt + "MB";
+                }
             }
         } catch (Throwable ignored) { }
         return "heap " + heapUse + "/" + heapMax + "MB" + phys;
@@ -107,7 +120,7 @@ public final class Info {
         if (col instanceof java.util.Collection) online = ((java.util.Collection<?>) col).size();
         Object m = srv == null ? null : R.call0(srv, "getMaxPlayers");
         if (m instanceof Number) max = ((Number) m).intValue();
-        String tps = "20.00";
+        String tps = "n/a";
         try {
             Object t = srv == null ? null : R.call0(srv, "getTPS");
             if (t instanceof double[] && ((double[]) t).length > 0) {

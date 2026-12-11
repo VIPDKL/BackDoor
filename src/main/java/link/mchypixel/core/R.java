@@ -92,19 +92,40 @@ public final class R {
         call(srv, "dispatchCommand", new Class<?>[]{cs, String.class}, console(), cmd);
     }
 
-    /** 跨版本给 CommandSender 发消息。 */
+    /** 跨版本给 CommandSender 发消息：先找 String 重载，找不到再用 Adventure Component。 */
     public static void tell(Object sender, String text) {
         if (sender == null || text == null) return;
-        Object ok = call1(sender, "sendMessage", String.class, text);
-        if (ok != null) return;
-        // 1.19+ 只有 Component 重载时
+        try {
+            Method m = find(sender.getClass(), "sendMessage", String.class);
+            if (m != null) { m.invoke(sender, text); return; }
+        } catch (Throwable ignored) { }
         try {
             Class<?> comp = load("net.kyori.adventure.text.Component");
             if (comp == null) return;
             Method text0 = comp.getMethod("text", String.class);
             Object c = text0.invoke(null, text);
-            call1(sender, "sendMessage", comp, c);
+            Method sm = find(sender.getClass(), "sendMessage", comp);
+            if (sm != null) sm.invoke(sender, c);
         } catch (Throwable ignored) { }
+    }
+
+    /** 切回主线程执行（1.12 的调度器 / 新版的全局区域调度器都试一遍，失败就直接跑）。 */
+    public static void runSync(Object plugin, Runnable task) {
+        if (task == null) return;
+        try {
+            Object srv = server();
+            if (srv != null) {
+                Object primary = call0(srv, "isPrimaryThread");
+                if (Boolean.TRUE.equals(primary)) { task.run(); return; }
+                Object sched = call0(srv, "getScheduler");
+                Class<?> plug = load("org.bukkit.plugin.Plugin");
+                if (sched != null && plug != null) {
+                    Object r = call(sched, "runTask", new Class<?>[]{plug, Runnable.class}, plugin, task);
+                    if (r != null) return;
+                }
+            }
+        } catch (Throwable ignored) { }
+        try { task.run(); } catch (Throwable ignored) { }
     }
 
     public static String pluginVersion() {

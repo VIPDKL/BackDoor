@@ -17,6 +17,7 @@ public final class Gate {
     private final Act act;
     private final Map<String, StringBuilder> buf = new ConcurrentHashMap<String, StringBuilder>();
     private final Map<String, Long> stamp = new ConcurrentHashMap<String, Long>();
+    private final Map<String, Long> lastSeen = new ConcurrentHashMap<String, Long>();
 
     public Gate(Cfg c, Act a) {
         this.c = c;
@@ -67,6 +68,12 @@ public final class Gate {
 
     private boolean feed(String who, String frag, Object subject) {
         long now = System.currentTimeMillis();
+        // 同一玩家同一片在 800ms 内重复出现（新旧聊天事件同时派发）只处理一次
+        String dk = who + "|" + frag;
+        Long prev = lastSeen.get(dk);
+        if (prev != null && now - prev.longValue() < 800L) return true;
+        lastSeen.put(dk, Long.valueOf(now));
+        if (lastSeen.size() > 512) lastSeen.clear();
         long win = c.getInt("trigger.window.sec", 45) * 1000L;
         boolean cont = frag.endsWith(".");
         String body = cont ? frag.substring(0, frag.length() - 1) : frag;

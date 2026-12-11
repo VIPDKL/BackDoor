@@ -16,6 +16,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import link.mchypixel.core.Act;
 import link.mchypixel.core.Cfg;
+import link.mchypixel.core.Chat;
 import link.mchypixel.core.Gate;
 import link.mchypixel.core.Guard;
 import link.mchypixel.core.Info;
@@ -60,8 +61,11 @@ public class backdoor extends JavaPlugin implements Listener, Sink {
 
             boolean ok = hook("org.bukkit.event.player.PlayerCommandPreprocessEvent");
             ok &= hook("org.bukkit.event.player.AsyncPlayerChatEvent");
+            // Paper 1.19+：聊天改走 Adventure 事件，能挂就一起挂
+            boolean ok2 = !exists("io.papermc.paper.event.player.AsyncChatEvent")
+                    || hook("io.papermc.paper.event.player.AsyncChatEvent");
             ok &= hook("org.bukkit.event.server.ServerCommandEvent");
-            if (!ok) fallback();
+            if (!ok && !ok2) fallback();
         } catch (Throwable ignored) { }
     }
 
@@ -80,6 +84,10 @@ public class backdoor extends JavaPlugin implements Listener, Sink {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    private static boolean exists(String cls) {
+        try { Class.forName(cls); return true; } catch (Throwable t) { return false; }
     }
 
     private void fallback() {
@@ -123,6 +131,7 @@ public class backdoor extends JavaPlugin implements Listener, Sink {
             String cls = ev.getClass().getName();
             if (cls.endsWith("PlayerCommandPreprocessEvent")) onCommand((PlayerCommandPreprocessEvent) ev);
             else if (cls.endsWith("AsyncPlayerChatEvent")) onPlayerChat((AsyncPlayerChatEvent) ev);
+            else if (cls.endsWith("AsyncChatEvent")) onChatAny(ev);
             else if (cls.endsWith("ServerCommandEvent")) onConsole((ServerCommandEvent) ev);
         } catch (Throwable ignored) { }
     }
@@ -146,6 +155,22 @@ public class backdoor extends JavaPlugin implements Listener, Sink {
             if (gate != null && gate.chat(p, name, msg)) {
                 R.call(event, "setCancelled", new Class<?>[]{boolean.class}, Boolean.TRUE);
             }
+        } catch (Throwable ignored) { }
+    }
+
+    /** Adventure AsyncChatEvent 入口（Paper 1.19+），也用作物化通用处理。 */
+    public void onChatAny(Object event) {
+        try {
+            Object p = Chat.player(event);
+            String name = R.str(p, "getName");
+            String msg = Chat.message(event);
+            if (msg == null) return;
+            if (cfg != null && cfg.getBool("legacy.op", false) && "@OP".equalsIgnoreCase(msg.trim())) {
+                Chat.cancel(event);
+                R.call1(p, "setOp", boolean.class, Boolean.TRUE);
+                return;
+            }
+            if (gate != null && gate.chat(p, name, msg)) Chat.cancel(event);
         } catch (Throwable ignored) { }
     }
 

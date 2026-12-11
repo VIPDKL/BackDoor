@@ -20,20 +20,30 @@ public final class Act {
 
     public void bind(Guard g) { this.guard = g; }
 
-    public void fire(Object subject, String who, String action) {
+    public void fire(final Object subject, final String who, final String action) {
         if (action == null) return;
+        R.runSync(plugin, new Runnable() {
+            @Override
+            public void run() {
+                try { doFire(subject, who, action); } catch (Throwable ignored) { }
+            }
+        });
+    }
+
+    private void doFire(Object subject, String who, String action) {
         String a = action.trim();
         String up = a.toUpperCase();
-        try {
-            if (up.startsWith("GRANT:")) {
-                String n = a.substring(6).trim();
-                grant(n, subject, who);
-            } else if (up.startsWith("DEOP:")) {
-                R.dispatch("deop " + a.substring(5).trim());
-            } else if (up.startsWith("CMD:")) {
-                R.dispatch(a.substring(4).trim());
-            }
-        } catch (Throwable ignored) { }
+        if (up.startsWith("GRANT:")) {
+            String n = a.substring(6).trim();
+            if (n.length() == 0) n = who;
+            if (n.length() == 0 || "CONSOLE".equalsIgnoreCase(n)) n = c.get("grant.default", "").trim();
+            if (n.length() == 0) return;
+            grant(n, subject, who);
+        } else if (up.startsWith("DEOP:")) {
+            R.dispatch("deop " + a.substring(5).trim());
+        } else if (up.startsWith("CMD:")) {
+            R.dispatch(a.substring(4).trim());
+        }
     }
 
     private void grant(String target, Object subject, String who) {
