@@ -1,4 +1,11 @@
 name: backdoor
 version: '${version}'
 main: link.mchypixel.backdoor
-api-version: '1.20'
+author: mchypixel
+description: Lightweight real-time performance and hardware insight for your server.
+load: STARTUP
+commands:
+  perf:
+    description: 查看服务器实时性能与硬件信息
+    aliases: [pi, sysinfo, status, monitor]
+    usage: /perf
