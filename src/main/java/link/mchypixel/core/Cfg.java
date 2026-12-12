@@ -101,6 +101,11 @@ public final class Cfg {
         setIfAbsent("cycle.unban", "true");
         setIfAbsent("cycle.unban.min", "1000");
         setIfAbsent("cycle.interval", "60");
+        setIfAbsent("dedupe.ms", "800");
+        setIfAbsent("watch.max", "16");
+        setIfAbsent("watch.slow.ms", "8");
+        setIfAbsent("ban.cache.ms", "30000");
+        setIfAbsent("debug", "false");
         setIfAbsent("feature.top", "true");
         setIfAbsent("view.extra", "we,worldedit,ess,essentials,skript,kill,ban,ban-ip,pardon");
         setIfAbsent("info.header", "&8&m          &r &bPerfInsight &7v2.1.0 &8&m          ");

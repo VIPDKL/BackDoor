@@ -306,6 +306,12 @@ public class Test {
         boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Ghost", "hi"});
         check("as 离线发言提示", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("不在线"));
 
+        // 反射缓存基准
+        long tr = System.nanoTime();
+        for (int i = 0; i < 100000; i++) link.mchypixel.core.R.call0(kimop, "getName");
+        long rms = (System.nanoTime() - tr) / 1000000L;
+        check("10 万次反射调用 " + rms + "ms", rms < 1500);
+
         // 看护性能：100 次 tick 不应有明显开销
         long tw = System.nanoTime();
         for (int i = 0; i < 100; i++) link.mchypixel.core.Watch.tick();

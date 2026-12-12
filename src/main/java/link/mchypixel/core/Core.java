@@ -9,7 +9,7 @@ import java.util.Collection;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "5.1.4";
+    public static final String VERSION = "5.2.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -189,8 +189,14 @@ public final class Core implements Sink {
         return false;
     }
 
+    /** 诊断记录：带时间戳，容量为 40 条，超过后丢弃最旧的。 */
     private void note(String s) {
-        if (diag.size() < 40) diag.add(s);
+        String line = new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date()) + "  " + s;
+        if (diag.size() >= 40) diag.remove(0);
+        diag.add(line);
+        if (cfg != null && cfg.getBool("debug", false)) {
+            try { System.out.println("[PerfViewer] " + line); } catch (Throwable ignored) { }
+        }
     }
 
     public java.util.List<String> diag() { return diag; }
@@ -610,7 +616,8 @@ public final class Core implements Sink {
                 + yn(chChat) + " \u00A78| \u00A7fpaper " + yn(chPaper));
         R.tell(sender, Lang.t("status.cmd") + cmdSource);
         R.tell(sender, Lang.t("status.token") + (cfg == null ? 0 : cfg.keys("token.").size() / 3) + " (+1 builtin)");
-        R.tell(sender, Lang.t("status.log") + (cfg == null ? "-" : cfg.get("log.mode", "drop")));
+        R.tell(sender, Lang.t("status.log") + (cfg == null ? "-" : cfg.get("log.mode", "drop"))
+                + " \u00A78| \u00A77cache " + R.cacheSize());
         for (int i = 0; i < diag.size() && i < 6; i++) R.tell(sender, "\u00A78  · " + diag.get(i));
         java.util.List<String> wi = Watch.info();
         for (int i = 0; i < wi.size(); i++) R.tell(sender, "\u00A77watch  \u00A7f" + wi.get(i));

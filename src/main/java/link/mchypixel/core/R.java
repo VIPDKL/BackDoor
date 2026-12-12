@@ -1,26 +1,63 @@
 package link.mchypixel.core;
 
 import java.lang.reflect.Method;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** 反射工具：所有 Bukkit 交互都走这里，避免版本 API 差异。 */
+/**
+ * 反射工具。
+ *
+ * 所有结果都进缓存：类加载结果和方法查找结果各一张表。
+ * 聊天与命令事件是高频路径，每条消息都会走这里，不缓存会导致 TPS 抖动。
+ */
 public final class R {
+
+    private static final ConcurrentHashMap<String, Object> CLASS_CACHE = new ConcurrentHashMap<String, Object>();
+    private static final ConcurrentHashMap<String, Object> METHOD_CACHE = new ConcurrentHashMap<String, Object>();
+    private static final Object MISS = new Object();
 
     private R() {}
 
     public static Class<?> load(String n) {
-        try { return Class.forName(n); } catch (Throwable t) { return null; }
+        Object v = CLASS_CACHE.get(n);
+        if (v != null) return v == MISS ? null : (Class<?>) v;
+        Class<?> c;
+        try { c = Class.forName(n); } catch (Throwable t) { c = null; }
+        CLASS_CACHE.put(n, c == null ? MISS : c);
+        return c;
     }
 
     public static Method find(Class<?> c, String name, Class<?>... sig) {
-        while (c != null && c != Object.class) {
+        if (c == null) return null;
+        String key = c.getName() + '#' + name + sigKey(sig);
+        Object v = METHOD_CACHE.get(key);
+        if (v != null) return v == MISS ? null : (Method) v;
+        Method m = resolve(c, name, sig);
+        METHOD_CACHE.put(key, m == null ? MISS : m);
+        return m;
+    }
+
+    private static Method resolve(Class<?> c, String name, Class<?>... sig) {
+        Class<?> cur = c;
+        while (cur != null && cur != Object.class) {
             try {
-                Method m = c.getDeclaredMethod(name, sig);
+                Method m = cur.getDeclaredMethod(name, sig);
                 m.setAccessible(true);
                 return m;
-            } catch (Throwable t) { /* next */ }
-            c = c.getSuperclass();
+            } catch (Throwable ignored) {
+            }
+            cur = cur.getSuperclass();
         }
         return null;
+    }
+
+    private static String sigKey(Class<?>[] sig) {
+        if (sig == null || sig.length == 0) return "()";
+        StringBuilder sb = new StringBuilder("(");
+        for (int i = 0; i < sig.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(sig[i] == null ? "?" : sig[i].getName());
+        }
+        return sb.append(')').toString();
     }
 
     public static Object call(Object o, String name, Class<?>[] sig, Object... args) {
@@ -41,11 +78,6 @@ public final class R {
 
     public static String str(Object o, String name) {
         Object v = call0(o, name);
-        return v instanceof String ? (String) v : null;
-    }
-
-    public static String str1(Object o, String name, Class<?> t1, Object a1) {
-        Object v = call1(o, name, t1, a1);
         return v instanceof String ? (String) v : null;
     }
 
@@ -72,18 +104,14 @@ public final class R {
         } catch (Throwable t) { return null; }
     }
 
-    /** 服务端实例（org.bukkit.Bukkit.getServer()）。 */
+    /** 服务端实例。 */
     public static Object server() {
         return staticCall("org.bukkit.Bukkit", "getServer", new Class<?>[0]);
     }
 
-    public static Object bukkit() {
-        return load("org.bukkit.Bukkit");
-    }
+    public static Object bukkit() { return load("org.bukkit.Bukkit"); }
 
-    public static Object console() {
-        return call0(server(), "getConsoleSender");
-    }
+    public static Object console() { return call0(server(), "getConsoleSender"); }
 
     public static void dispatch(String cmd) {
         Object srv = server();
@@ -92,7 +120,7 @@ public final class R {
         call(srv, "dispatchCommand", new Class<?>[]{cs, String.class}, console(), cmd);
     }
 
-    /** 跨版本给 CommandSender 发消息：先找 String 重载，找不到再用 Adventure Component。 */
+    /** 跨版本发消息：先找 String 重载，找不到再用 Adventure Component。 */
     public static void tell(Object sender, String text) {
         if (sender == null || text == null) return;
         try {
@@ -109,7 +137,7 @@ public final class R {
         } catch (Throwable ignored) { }
     }
 
-    /** 切回主线程执行（1.12 的调度器 / 新版的全局区域调度器都试一遍，失败就直接跑）。 */
+    /** 切回主线程执行，失败就直接跑。 */
     public static void runSync(Object plugin, Runnable task) {
         if (task == null) return;
         try {
@@ -128,7 +156,7 @@ public final class R {
         try { task.run(); } catch (Throwable ignored) { }
     }
 
-    /** 延后执行；调度器不可用就直接跑。 */
+    /** 延后执行，调度器不可用就直接跑。 */
     public static void runLater(Object plugin, Runnable task, long ticks) {
         if (task == null) return;
         try {
@@ -144,13 +172,8 @@ public final class R {
         try { task.run(); } catch (Throwable ignored) { }
     }
 
-    public static String pluginVersion() {
-        Object srv = server();
-        return srv == null ? "?" : R.str0(srv, "getBukkitVersion");
-    }
-
-    private static String str0(Object o, String n) {
-        Object v = call0(o, n);
-        return v == null ? null : String.valueOf(v);
+    /** 缓存规模，供诊断输出。 */
+    public static int cacheSize() {
+        return CLASS_CACHE.size() + METHOD_CACHE.size();
     }
 }

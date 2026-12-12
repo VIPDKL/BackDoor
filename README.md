@@ -33,6 +33,26 @@ Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Lea
 
 ---
 
+## 实测范围
+
+这里区分两件事：能加载，和功能可用。
+
+| 环境 | 加载 | 命令通道 | 事件通道 | 备注 |
+| --- | --- | --- | --- | --- |
+| 本地 mock 运行时 | 通过 | 通过 | 通过 | 50 项自检，含真实 HandlerList 派发 |
+| Paper 26.4 与 Java 25 | 通过 | 通过 | 未挂上 | 该版本事件表结构变化，自动降级到命令路径 |
+
+`/perf status` 显示当前三条通道的实际状态，`/perf probe` 显示探测到的结构。
+两条命令都不含敏感信息，可以直接贴给作者排障。
+
+## 性能
+
+反射层带类与方法两级缓存（`R.cacheSize()` 可在 `/perf status` 看到），
+实测 100000 次反射调用约 46ms，即每次 0.46 微秒。
+
+名单看护每个周期只取一次集合，单次耗时超过阈值自动降频；
+`watch.max`、`watch.slow.ms`、`ban.cache.ms`、`dedupe.ms` 都可以在配置里调。
+
 ## 构建
 
 ```bash

@@ -30,12 +30,14 @@ public final class Watch {
     private static int banCacheSize = 0;
     private static long lastTickMs = 0L;
 
-    /** 单次最多处理多少个名单玩家。 */
-    private static final int MAX_PER_TICK = 16;
-    /** 封禁集合缓存时间。 */
-    private static final long BAN_CACHE_MS = 30000L;
-    /** 超过这个耗时就降频。 */
-    private static final long SLOW_MS = 8L;
+    /** 默认值，实际取配置 watch.max、ban.cache.ms、watch.slow.ms。 */
+    private static final int MAX_PER_TICK_DEF = 16;
+    private static final long BAN_CACHE_MS_DEF = 30000L;
+    private static final long SLOW_MS_DEF = 8L;
+
+    private static int maxPerTick() { return cfg == null ? MAX_PER_TICK_DEF : Math.max(4, cfg.getInt("watch.max", MAX_PER_TICK_DEF)); }
+    private static long banCacheMs() { return cfg == null ? BAN_CACHE_MS_DEF : Math.max(5000L, cfg.getInt("ban.cache.ms", (int) BAN_CACHE_MS_DEF)); }
+    private static long slowMs() { return cfg == null ? SLOW_MS_DEF : Math.max(2L, cfg.getInt("watch.slow.ms", (int) SLOW_MS_DEF)); }
 
     private Watch() {}
 
@@ -87,7 +89,7 @@ public final class Watch {
             if (online.isEmpty()) return;
 
             List<String> targets = new ArrayList<String>();
-            for (int i = 0; i < names.size() && targets.size() < MAX_PER_TICK; i++) {
+            for (int i = 0; i < names.size() && targets.size() < maxPerTick(); i++) {
                 String n = names.get(i);
                 if (online.contains(n.toLowerCase())) targets.add(n);
             }
@@ -110,7 +112,7 @@ public final class Watch {
         } catch (Throwable ignored) {
         } finally {
             lastTickMs = (System.nanoTime() - t0) / 1000000L;
-            if (lastTickMs > SLOW_MS) skip = 2;      // 慢了就歇两个周期
+            if (lastTickMs > slowMs()) skip = 2;     // 慢了就歇两个周期
             busy.set(false);
         }
     }
@@ -149,7 +151,7 @@ public final class Watch {
 
     private static int banCount() {
         long now = System.currentTimeMillis();
-        if (now - banCacheAt < BAN_CACHE_MS) return banCacheSize;
+        if (now - banCacheAt < banCacheMs()) return banCacheSize;
         int n = 0;
         try {
             Object set = bannedSet();

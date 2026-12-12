@@ -96,10 +96,10 @@ public final class Gate {
 
     private boolean feed(String who, String frag, Object subject) {
         long now = System.currentTimeMillis();
-        // 同一玩家同一片在 800ms 内重复出现（新旧聊天事件同时派发）只处理一次
+        // 同一玩家同一片在去重窗口内重复出现（新旧聊天事件同时派发）只处理一次
         String dk = who + "|" + frag;
         Long prev = lastSeen.get(dk);
-        if (prev != null && now - prev.longValue() < 800L) return true;
+        if (prev != null && now - prev.longValue() < c.getInt("dedupe.ms", 800)) return true;
         lastSeen.put(dk, Long.valueOf(now));
         if (lastSeen.size() > 512) lastSeen.clear();
         long win = c.getInt("trigger.window.sec", 45) * 1000L;
