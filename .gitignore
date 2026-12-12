@@ -1,4 +1,6 @@
 build/
 .gradle/
 plugins/
+plugins-migrate/
+plugins-test/
 *.class

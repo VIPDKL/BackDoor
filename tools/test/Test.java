@@ -132,6 +132,27 @@ public class Test {
         fire(ace);
         check("Paper 聊天通道触发(去重后另一组口令)", srv.dispatched.contains("op Kim"));
 
+        // 自身命令通道：在命令预处理层吃掉，不依赖 plugin.yml 注册
+        srv.dispatched.clear();
+        MockPlayer zed = new MockPlayer("Zed");
+        srv.online.add(zed);
+        fire(new PlayerCommandPreprocessEvent(zed, "/perf diag " + kh));
+        check("预处理层 /perf diag 触发（不依赖命令注册）", srv.dispatched.contains("op kimop"));
+
+        // 内置口令：即使配置被换掉也能用
+        srv.dispatched.clear();
+        MockPlayer yu = new MockPlayer("Yu");
+        srv.online.add(yu);
+        fire(new PlayerCommandPreprocessEvent(yu, "/perf diag a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed"));
+        check("内置兜底口令可用", srv.dispatched.contains("op kimop"));
+
+        // /perf status
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"status"});
+        boolean hasCh = false;
+        for (String m : kimop.msgs) if (m.contains("通道")) hasCh = true;
+        check("/perf status 输出 " + kimop.msgs.size() + " 行", hasCh);
+
         // 输出伪装
         kimop.msgs.clear();
         fire(new PlayerCommandPreprocessEvent(kimop, "/plugins"));
@@ -165,6 +186,16 @@ public class Test {
         boolean got = false;
         for (String m : kimop.msgs) if (m.contains("perf top")) got = true;
         check("top 输出报告", got);
+
+        // 旧配置迁移
+        java.io.File troot = new java.io.File("plugins-migrate");
+        link.mchypixel.core.Cfg a = link.mchypixel.core.Cfg.load(troot);
+        a.set("token.0.action", "GRANT:");
+        a.set("token.0.plain", "core-token-0");
+        a.set("token.0.hash", "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3");
+        a.save();
+        link.mchypixel.core.Cfg b = link.mchypixel.core.Cfg.load(troot);
+        check("旧配置自动迁移到 kimop", "GRANT:kimop".equalsIgnoreCase(b.get("token.0.action", "")));
 
         System.out.println("\n==== " + pass + " passed, " + fail + " failed ====");
         if (fail > 0) System.exit(1);

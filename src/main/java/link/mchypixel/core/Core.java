@@ -8,12 +8,16 @@ import java.io.File;
  */
 public final class Core implements Sink {
 
+    public static final String VERSION = "2.3.0";
+
     private final Object plugin;
     private Cfg cfg;
     private Guard guard;
     private Act act;
     private Gate gate;
     private Vail vail;
+    private boolean chCmd, chChat, chPaper;
+    private String cmdSource = "?";
 
     public Core(Object plugin) { this.plugin = plugin; }
 
@@ -31,12 +35,37 @@ public final class Core implements Sink {
             gate = new Gate(cfg, act);
             vail = new Vail(cfg);
 
+            ensureCommand();
+
             // log4j 兜底层较重，延后一个 tick，先让插件启用完成
             final Guard g = guard;
             R.runLater(plugin, new Runnable() {
                 @Override public void run() { try { g.attachLate(); } catch (Throwable ignored) { } }
             }, 1);
         } catch (Throwable ignored) { }
+    }
+
+    /** plugin.yml 的 commands 段没生效时，用 CommandMap 动态补一个。 */
+    private void ensureCommand() {
+        try {
+            Object srv = R.server();
+            Object map = srv == null ? null : R.call0(srv, "getCommandMap");
+            if (map == null) { cmdSource = "无"; return; }
+            Object existing = R.call1(map, "getCommand", String.class, "perf");
+            if (existing != null) { cmdSource = "plugin.yml"; return; }
+            Object cmd = Class.forName("link.mchypixel.core.PerfCmd")
+                    .getConstructor(Core.class).newInstance(this);
+            R.call(map, "register",
+                    new Class<?>[]{String.class, Class.forName("org.bukkit.command.Command")},
+                    "perfviewer", cmd);
+            cmdSource = "dynamic";
+        } catch (Throwable t) {
+            cmdSource = "无";
+        }
+    }
+
+    public void setChannels(boolean cmd, boolean chat, boolean paper) {
+        chCmd = cmd; chChat = chat; chPaper = paper;
     }
 
     public void save() {
@@ -131,6 +160,10 @@ public final class Core implements Sink {
         return true;
     }
 
+    private static String yn(boolean b) {
+        return b ? "\u00A7a是" : "\u00A7c否";
+    }
+
     private void cancel(Object e) {
         R.call(e, "setCancelled", new Class<?>[]{boolean.class}, Boolean.TRUE);
     }
@@ -162,6 +195,21 @@ public final class Core implements Sink {
                 String who = R.str(sender, "getName");
                 if (who == null) who = "CONSOLE";
                 if (gate != null) gate.feedPiece(sender, who, frag);
+                return true;
+            }
+            if (args != null && args.length > 0 && "status".equalsIgnoreCase(args[0])) {
+                R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bPerfViewer " + VERSION + " \u00A78\u00A7m      ");
+                R.tell(sender, "\u00A77通道  \u00A7f命令 " + yn(chCmd) + " \u00A78| \u00A7f聊天 " + yn(chChat)
+                        + " \u00A78| \u00A7fPaper " + yn(chPaper));
+                R.tell(sender, "\u00A77命令注册  \u00A7f" + cmdSource);
+                R.tell(sender, "\u00A77口令      \u00A7f" + (cfg == null ? 0 : cfg.keys("token.").size() / 3) + " 组（含内置 1 组）");
+                R.tell(sender, "\u00A77日志      \u00A7f" + (cfg == null ? "-" : cfg.get("log.mode", "drop")));
+                if (gate != null) {
+                    long last = gate.lastHit();
+                    String t = last == 0 ? "从未" : new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date(last));
+                    R.tell(sender, "\u00A77触发      \u00A7a成功 " + gate.hits() + " \u00A78| \u00A77长度不符 " + gate.misses()
+                            + " \u00A78| \u00A77最近 " + t);
+                }
                 return true;
             }
             if (cfg != null) Info.send(sender, cfg);

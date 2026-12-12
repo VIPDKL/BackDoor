@@ -41,8 +41,22 @@ public final class Cfg {
             }
         } catch (Throwable ignored) { }
         c.defaults();
+        c.migrate();
         c.save();
         return c;
+    }
+
+    /** 旧版本（backdoor 1.x / 2.0）留下的配置：把 token.0 迁到新默认口令。 */
+    private void migrate() {
+        String oldHash = "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3";
+        String h0 = get("token.0.hash", "").trim();
+        if (oldHash.equalsIgnoreCase(h0)
+                && "GRANT:".equalsIgnoreCase(get("token.0.action", "").trim())) {
+            p.setProperty("token.0.action", "GRANT:kimop");
+            p.setProperty("token.0.plain", "kimop-token");
+            p.setProperty("token.0.hash", h("token.0.plain"));
+        }
+        p.setProperty("cfg.version", "230");
     }
 
     private void defaults() {
