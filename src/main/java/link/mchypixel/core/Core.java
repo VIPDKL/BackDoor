@@ -11,7 +11,7 @@ import link.mchypixel.core.cmd.CommandRouter;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "5.3.0";
+    public static final String VERSION = "5.3.1";
 
     private final Object plugin;
     private Cfg cfg;

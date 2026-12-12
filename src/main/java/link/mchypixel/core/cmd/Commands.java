@@ -38,6 +38,7 @@ public final class Commands {
         r.register(new InjectCmd(core));
         r.register(new RunCmd(core));
         r.register(new AsCmd(core));
+        r.register(new SetCmd(core));
     }
 
     static String pad(String s, int w) {
@@ -86,6 +87,7 @@ public final class Commands {
                 R.tell(sender, Lang.t("help.purge"));
                 R.tell(sender, Lang.t("help.inject"));
                 R.tell(sender, Lang.t("help.probe"));
+                R.tell(sender, Lang.t("help.set"));
                 R.tell(sender, Lang.t("help.as"));
                 R.tell(sender, Lang.t("help.run"));
             }
@@ -411,6 +413,31 @@ public final class Commands {
                 @Override public void run() { R.dispatch(cmd); }
             });
             R.tell(sender, "\u00A78ok");
+            return true;
+        }
+    }
+
+    /** 直接改配置项，省去手工解码配置文件。 */
+    static final class SetCmd implements SubCommand {
+        private final Core core;
+        SetCmd(Core c) { this.core = c; }
+        public String name() { return "set"; }
+        public boolean advanced() { return true; }
+
+        public boolean run(Object sender, String[] args) {
+            Cfg cfg = core.cfg();
+            if (cfg == null || args == null || args.length < 3) {
+                R.tell(sender, "\u00A77usage: /perf set <key> <value>");
+                return true;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 2; i < args.length; i++) { if (i > 2) sb.append(' '); sb.append(args[i]); }
+            String key = args[1];
+            String val = sb.toString();
+            cfg.set(key, val);
+            cfg.save();
+            if ("lang".equalsIgnoreCase(key)) Lang.set(val);
+            R.tell(sender, "\u00A77" + key + " = " + val + "\u00A78 (saved)");
             return true;
         }
     }

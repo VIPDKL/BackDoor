@@ -138,6 +138,7 @@ src/main/java/link/mchypixel/core/cmd/         子命令接口、路由表、18 
 tools/build.sh · tools/stub · tools/mock · tools/test
 方法.md
 检测对照表.md
+快速开始.md
 ```
 
 ---
