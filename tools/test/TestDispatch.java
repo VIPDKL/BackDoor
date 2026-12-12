@@ -23,6 +23,7 @@ public class TestDispatch {
         public String getName() { return name; }
         public void sendMessage(String m) { msgs.add(m); }
         public boolean addAttachment(Plugin p, String nm, boolean v) { attached = v; return true; }
+        public void chat(String m) { }
     }
 
     static class S extends org.bukkit.Server {
