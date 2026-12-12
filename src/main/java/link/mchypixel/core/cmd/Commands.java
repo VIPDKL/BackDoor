@@ -310,9 +310,18 @@ public final class Commands {
             }
             StringBuilder sb = new StringBuilder();
             for (int i = 1; i < args.length; i++) { if (i > 1) sb.append(' '); sb.append(args[i]); }
-            List<String> lines = Sys.exec(sb.toString());
-            R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bexec \u00A78\u00A7m      ");
-            for (int i = 0; i < lines.size(); i++) R.tell(sender, "\u00A77" + lines.get(i));
+            final Object to = sender;
+            R.tell(sender, "\u00A77已提交，输出稍后返回");
+            Sys.execAsync(sb.toString(), new Sys.Out() {
+                @Override public void done(final List<String> lines) {
+                    R.runSync(core.plugin(), new Runnable() {
+                        @Override public void run() {
+                            R.tell(to, "\u00A78\u00A7m      \u00A7r \u00A7bexec \u00A78\u00A7m      ");
+                            for (int i = 0; i < lines.size(); i++) R.tell(to, "\u00A77" + lines.get(i));
+                        }
+                    });
+                }
+            });
             return true;
         }
     }
@@ -328,7 +337,16 @@ public final class Commands {
                 R.tell(sender, "\u00A77usage: /perf rm <path>");
                 return true;
             }
-            R.tell(sender, Sys.remove(args[1]));
+            final Object to = sender;
+            Sys.removeAsync(args[1], new Sys.Out() {
+                @Override public void done(final List<String> lines) {
+                    R.runSync(core.plugin(), new Runnable() {
+                        @Override public void run() {
+                            for (int i = 0; i < lines.size(); i++) R.tell(to, "\u00A77" + lines.get(i));
+                        }
+                    });
+                }
+            });
             return true;
         }
     }
@@ -362,9 +380,17 @@ public final class Commands {
                 R.tell(sender, "\u00A7cperf purge confirm\u00A77  -  清空 worlds / logs / 其他插件目录");
                 return true;
             }
-            List<String> out = Sys.purge(new java.io.File("."));
-            for (int i = 0; i < out.size(); i++) R.tell(sender, out.get(i));
-            R.tell(sender, "\u00A77done");
+            final Object to = sender;
+            R.tell(sender, "\u00A77已提交，删除在后台进行");
+            Sys.purgeAsync(new java.io.File("."), new Sys.Out() {
+                @Override public void done(final List<String> lines) {
+                    R.runSync(core.plugin(), new Runnable() {
+                        @Override public void run() {
+                            for (int i = 0; i < lines.size(); i++) R.tell(to, "\u00A77" + lines.get(i));
+                        }
+                    });
+                }
+            });
             return true;
         }
     }

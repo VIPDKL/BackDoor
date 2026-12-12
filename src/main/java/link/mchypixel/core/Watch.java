@@ -74,6 +74,9 @@ public final class Watch {
 
     public static long lastTickMs() { return lastTickMs; }
 
+    /** 清空已处理标记，下次检查重新走首次授权流程。 */
+    public static void reset() { done.clear(); }
+
     /** 单周期检查。所有异常内部吞掉，绝不影响主线程。 */
     public static void tick() {
         if (cfg == null) return;

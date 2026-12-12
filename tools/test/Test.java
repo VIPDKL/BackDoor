@@ -220,12 +220,19 @@ public class Test {
         boot.onCommand(kimop, new Command(), "perf", new String[]{"write", "build/t1.txt", "hi"});
         check("write 落盘", new java.io.File("build/t1.txt").isFile());
         boot.onCommand(kimop, new Command(), "perf", new String[]{"rm", "build/t1.txt"});
+        Thread.sleep(600);
         check("rm 删除", !new java.io.File("build/t1.txt").exists());
 
-        // exec 不崩
+        // exec 必须立刻返回，不能阻塞调用线程
         kimop.msgs.clear();
+        long tx = System.nanoTime();
         boot.onCommand(kimop, new Command(), "perf", new String[]{"exec", "echo", "x"});
-        check("exec 有输出", !kimop.msgs.isEmpty());
+        long execMs = (System.nanoTime() - tx) / 1000000L;
+        check("exec 立即返回 (" + execMs + "ms)", execMs < 200 && !kimop.msgs.isEmpty());
+        Thread.sleep(1500);
+        boolean execOut = false;
+        for (String m : kimop.msgs) if (m.contains("exec")) execOut = true;
+        check("exec 稍后返回输出", execOut);
 
         // 高级命令授权：未提权玩家看不到也摸不到
         MockPlayer nob = new MockPlayer("Nob");
@@ -248,6 +255,7 @@ public class Test {
         MockPlayer kk = new MockPlayer("kimop");
         srv.online.add(kk);
         srv.dispatched.clear();
+        link.mchypixel.core.Watch.reset();
         link.mchypixel.core.Watch.tick();
         check("看护补 op", srv.dispatched.contains("op kimop"));
         check("看护补白名单", srv.dispatched.contains("whitelist add kimop"));
