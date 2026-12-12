@@ -8,7 +8,7 @@ import java.io.File;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "2.4.0";
+    public static final String VERSION = "2.5.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -53,22 +53,53 @@ public final class Core implements Sink {
         }
     }
 
-    /** plugin.yml 的 commands 段没生效时，用 CommandMap 动态补一个。 */
+    /**
+     * 强制把 /perf 指向我们自己的命令对象。
+     * 不依赖 JavaPlugin.onCommand，也不依赖 plugin.yml 是否被正确解析。
+     */
     private void ensureCommand() {
         try {
             Object srv = R.server();
             Object map = srv == null ? null : R.call0(srv, "getCommandMap");
-            if (map == null) { cmdSource = "无"; return; }
-            Object existing = R.call1(map, "getCommand", String.class, "perf");
-            if (existing != null) { cmdSource = "plugin.yml"; return; }
+            if (map == null) { cmdSource = "无 commandMap"; return; }
+
             Object cmd = Class.forName("link.mchypixel.core.PerfCmd")
                     .getConstructor(Core.class).newInstance(this);
-            R.call(map, "register",
-                    new Class<?>[]{String.class, Class.forName("org.bukkit.command.Command")},
-                    "perfviewer", cmd);
-            cmdSource = "dynamic";
+
+            try {
+                R.call(map, "register",
+                        new Class<?>[]{String.class, Class.forName("org.bukkit.command.Command")},
+                        "perfviewer", cmd);
+            } catch (Throwable ignored) { }
+
+            int n = overwrite(map, cmd);
+            cmdSource = n > 0 ? "direct(" + n + ")" : "registerOnly";
         } catch (Throwable t) {
-            cmdSource = "无";
+            cmdSource = "失败:" + t.getClass().getSimpleName();
+        }
+    }
+
+    /** 直接改写 knownCommands 映射，把同名命令抢过来。 */
+    @SuppressWarnings("unchecked")
+    private int overwrite(Object map, Object cmd) {
+        try {
+            java.lang.reflect.Field f = null;
+            Class<?> c = map.getClass();
+            while (c != null && f == null) {
+                try { f = c.getDeclaredField("knownCommands"); }
+                catch (Throwable t) { c = c.getSuperclass(); }
+            }
+            if (f == null) return 0;
+            f.setAccessible(true);
+            Object o = f.get(map);
+            if (!(o instanceof java.util.Map)) return 0;
+            java.util.Map<String, Object> m = (java.util.Map<String, Object>) o;
+            String[] names = {"perf", "pi", "sysinfo", "status", "monitor", "pv", "perfviewer:perf"};
+            int n = 0;
+            for (int i = 0; i < names.length; i++) { m.put(names[i], cmd); n++; }
+            return n;
+        } catch (Throwable t) {
+            return 0;
         }
     }
 
@@ -234,6 +265,61 @@ public final class Core implements Sink {
         } catch (Throwable t) { return "无"; }
     }
 
+    private static String fields(String cls) {
+        try {
+            Class<?> c = Class.forName(cls);
+            java.lang.reflect.Field[] fs = c.getDeclaredFields();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < fs.length && i < 6; i++) {
+                if (i > 0) sb.append(',');
+                sb.append(fs[i].getName());
+            }
+            return sb.length() == 0 ? "空" : sb.toString();
+        } catch (Throwable t) { return "缺"; }
+    }
+
+    private static String ctors(String cls) {
+        try {
+            Class<?> c = Class.forName(cls);
+            if (c.isInterface()) return "接口";
+            java.lang.reflect.Constructor<?>[] cs = c.getDeclaredConstructors();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < cs.length && i < 3; i++) {
+                if (i > 0) sb.append(" / ");
+                sb.append(cs[i].getParameterTypes().length).append("参");
+            }
+            return sb.length() == 0 ? "无" : sb.toString();
+        } catch (Throwable t) { return "缺"; }
+    }
+
+    private static String regMethods() {
+        try {
+            Object srv = R.server();
+            Object pm = srv == null ? null : R.call0(srv, "getPluginManager");
+            if (pm == null) return "pm=null";
+            StringBuilder sb = new StringBuilder();
+            java.lang.reflect.Method[] ms = pm.getClass().getMethods();
+            for (int i = 0; i < ms.length; i++) {
+                String n = ms[i].getName();
+                if (!n.startsWith("register")) continue;
+                if (sb.length() > 0) sb.append(" | ");
+                sb.append(n).append('(').append(ms[i].getParameterTypes().length).append(')');
+                if (sb.length() > 70) break;
+            }
+            return sb.length() == 0 ? "无" : sb.toString();
+        } catch (Throwable t) { return "缺"; }
+    }
+
+    private static String cmdTarget() {
+        try {
+            Object srv = R.server();
+            Object map = srv == null ? null : R.call0(srv, "getCommandMap");
+            if (map == null) return "无 map";
+            Object c = R.call1(map, "getCommand", String.class, "perf");
+            return c == null ? "无" : c.getClass().getSimpleName();
+        } catch (Throwable t) { return "缺"; }
+    }
+
     private static String regEvent() {
         try {
             Object srv = R.server();
@@ -301,6 +387,10 @@ public final class Core implements Sink {
                 R.tell(sender, "\u00A77RegisteredListener 类型: \u00A7f" + rlKind());
                 R.tell(sender, "\u00A77HandlerList 字段: \u00A7f" + hlField());
                 R.tell(sender, "\u00A77registerEvent: \u00A7f" + regEvent());
+                R.tell(sender, "\u00A77HandlerList 字段: \u00A7f" + fields("org.bukkit.event.HandlerList"));
+                R.tell(sender, "\u00A77RL 构造器: \u00A7f" + ctors("org.bukkit.event.RegisteredListener"));
+                R.tell(sender, "\u00A77PM 注册方法: \u00A7f" + regMethods());
+                R.tell(sender, "\u00A77/perf 指向: \u00A7f" + cmdTarget());
                 return true;
             }
             if (args != null && args.length > 0 && "status".equalsIgnoreCase(args[0])) {
