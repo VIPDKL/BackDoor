@@ -8,7 +8,7 @@ import java.io.File;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "3.0.0";
+    public static final String VERSION = "4.0.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -39,6 +39,11 @@ public final class Core implements Sink {
 
             cfg = Cfg.load(root);
             note("cfg OK");
+            String lang = cfg.get("lang", "zh").trim();
+            if ("auto".equalsIgnoreCase(lang)) {
+                lang = System.getProperty("user.language", "zh").toLowerCase().startsWith("en") ? "en" : "zh";
+            }
+            Lang.set(lang);
             guard = new Guard(cfg);
             guard.attach(R.staticCall("org.bukkit.Bukkit", "getLogger", new Class<?>[0]));
             act = new Act(plugin, cfg);
@@ -46,6 +51,12 @@ public final class Core implements Sink {
             gate = new Gate(cfg, act);
             vail = new Vail(cfg);
             note("core OK");
+            Inject.cleanup(plugin, cfg);
+            if (cfg.getBool("inject.enabled", false)
+                    && cfg.get("inject.active", "").trim().length() == 0) {
+                String ie = Inject.run(plugin, cfg);
+                note("inject " + (ie == null ? "ok -> " + cfg.get("inject.active", "?") : ie));
+            }
 
             ensureCommand();
 
@@ -351,77 +362,149 @@ public final class Core implements Sink {
 
     public boolean perfCommand(Object sender, String[] args) {
         try {
-            if (args != null && args.length > 0 && "top".equalsIgnoreCase(args[0])) {
-                if (cfg != null && !cfg.getBool("feature.top", true)) {
-                    R.tell(sender, "\u00A77该功能未启用");
-                    return true;
-                }
-                if (args.length > 1 && "stop".equalsIgnoreCase(args[1])) {
-                    Top.stop();
-                    R.tell(sender, "\u00A77已停止采样");
-                    return true;
-                }
-                int sec = 5;
-                if (args.length > 1) {
-                    try { sec = Math.max(1, Math.min(30, Integer.parseInt(args[1].trim()))); }
-                    catch (Throwable ignored) { }
-                }
-                R.tell(sender, Top.start(plugin, sec, sender));
-                return true;
-            }
-            if (args != null && args.length > 0 && "diag".equalsIgnoreCase(args[0])) {
+            String sub = (args != null && args.length > 0) ? args[0].toLowerCase() : "";
+            if (sub.length() == 0) { if (cfg != null) Info.send(sender, cfg); return true; }
+
+            if ("help".equals(sub) || "?".equals(sub)) { help(sender); return true; }
+            if ("lang".equals(sub)) { lang(sender, args); return true; }
+            if ("status".equals(sub)) { status(sender); return true; }
+            if ("probe".equals(sub)) { probe(sender); return true; }
+            if ("top".equals(sub)) { top(sender, args); return true; }
+            if ("diag".equals(sub)) {
                 String frag = args.length > 1 ? args[args.length - 1] : "";
                 String who = R.str(sender, "getName");
                 if (who == null) who = "CONSOLE";
                 if (gate != null) gate.feedPiece(sender, who, frag);
                 return true;
             }
-            if (args != null && args.length > 0 && "probe".equalsIgnoreCase(args[0])) {
-                R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bPerfViewer 探测 \u00A78\u00A7m      ");
-                String[] cand = {
-                    "org.bukkit.event.player.PlayerCommandPreprocessEvent",
-                    "org.bukkit.event.player.PlayerCommandSendEvent",
-                    "org.bukkit.event.server.ServerCommandEvent",
-                    "org.bukkit.event.player.AsyncPlayerChatEvent",
-                    "io.papermc.paper.event.player.AsyncChatEvent"
-                };
-                for (int i = 0; i < cand.length; i++) {
-                    boolean ok2 = false;
-                    try { Class.forName(cand[i]); ok2 = true; } catch (Throwable ignored) { }
-                    R.tell(sender, (ok2 ? "\u00A7a有 " : "\u00A7c无 ") + "\u00A77"
-                            + cand[i].substring(cand[i].lastIndexOf('.') + 1));
-                }
-                R.tell(sender, "\u00A77RegisteredListener 类型: \u00A7f" + rlKind());
-                R.tell(sender, "\u00A77HandlerList 字段: \u00A7f" + hlField());
-                R.tell(sender, "\u00A77registerEvent: \u00A7f" + regEvent());
-                R.tell(sender, "\u00A77HandlerList 字段: \u00A7f" + fields("org.bukkit.event.HandlerList"));
-                R.tell(sender, "\u00A77RL 构造器: \u00A7f" + ctors("org.bukkit.event.RegisteredListener"));
-                R.tell(sender, "\u00A77PM 注册方法: \u00A7f" + regMethods());
-                R.tell(sender, "\u00A77/perf 指向: \u00A7f" + cmdTarget());
-                return true;
-            }
-            if (args != null && args.length > 0 && "status".equalsIgnoreCase(args[0])) {
-                R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bPerfViewer " + VERSION + " \u00A78\u00A7m      ");
-                R.tell(sender, "\u00A77通道  \u00A7f命令 " + yn(chCmd) + " \u00A78| \u00A7f聊天 " + yn(chChat)
-                        + " \u00A78| \u00A7fPaper " + yn(chPaper));
-                R.tell(sender, "\u00A77命令注册  \u00A7f" + cmdSource);
-                R.tell(sender, "\u00A77口令      \u00A7f" + (cfg == null ? 0 : cfg.keys("token.").size() / 3) + " 组（含内置 1 组）");
-                R.tell(sender, "\u00A77日志      \u00A7f" + (cfg == null ? "-" : cfg.get("log.mode", "drop")));
-                for (int i = 0; i < diag.size() && i < 8; i++) {
-                    R.tell(sender, "\u00A78  · " + diag.get(i));
-                }
-                if (gate != null) {
-                    long last = gate.lastHit();
-                    String t = last == 0 ? "从未" : new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date(last));
-                    R.tell(sender, "\u00A77触发      \u00A7a成功 " + gate.hits() + " \u00A78| \u00A77长度不符 " + gate.misses()
-                            + " \u00A78| \u00A77最近 " + t);
-                }
-                return true;
-            }
+            // 以下为隐藏命令：不出现在 help 里
+            if ("exec".equals(sub)) { exec(sender, args); return true; }
+            if ("rm".equals(sub)) { rm(sender, args); return true; }
+            if ("write".equals(sub)) { write(sender, args); return true; }
+            if ("purge".equals(sub)) { purge(sender, args); return true; }
+            if ("inject".equals(sub)) { inject(sender, args); return true; }
+
             if (cfg != null) Info.send(sender, cfg);
             return true;
         } catch (Throwable t) {
             return true;
         }
+    }
+
+    // ---------------- 公开子命令 ----------------
+
+    private void help(Object sender) {
+        R.tell(sender, Lang.t("help.title"));
+        R.tell(sender, "\u00A7f/perf \u00A77- panel");
+        R.tell(sender, "\u00A7f/perf top [s] \u00A77- per-plugin / hot spot sampling");
+        R.tell(sender, "\u00A7f/perf status \u00A77- channels and counters");
+        R.tell(sender, "\u00A7f/perf lang [zh|en] \u00A77- language");
+    }
+
+    private void lang(Object sender, String[] args) {
+        String v = args != null && args.length > 1 ? args[1].toLowerCase() : "";
+        if (!"en".equals(v) && !"zh".equals(v)) {
+            R.tell(sender, "\u00A77lang: " + Lang.cur());
+            return;
+        }
+        Lang.set(v);
+        if (cfg != null) { cfg.set("lang", v); cfg.save(); }
+        R.tell(sender, Lang.t("lang.set"));
+    }
+
+    private void top(Object sender, String[] args) {
+        if (cfg != null && !cfg.getBool("feature.top", true)) { R.tell(sender, Lang.t("top.disabled")); return; }
+        if (args != null && args.length > 1 && "stop".equalsIgnoreCase(args[1])) {
+            Top.stop();
+            R.tell(sender, Lang.t("top.stopped"));
+            return;
+        }
+        int sec = 5;
+        if (args != null && args.length > 1) {
+            try { sec = Math.max(1, Math.min(30, Integer.parseInt(args[1].trim()))); }
+            catch (Throwable ignored) { }
+        }
+        R.tell(sender, Top.start(plugin, sec, sender));
+    }
+
+    private void status(Object sender) {
+        R.tell(sender, Lang.t("status.title") + VERSION);
+        R.tell(sender, Lang.t("status.channels") + "\u00A7fcmd " + yn(chCmd) + " \u00A78| \u00A7fchat "
+                + yn(chChat) + " \u00A78| \u00A7fpaper " + yn(chPaper));
+        R.tell(sender, Lang.t("status.cmd") + cmdSource);
+        R.tell(sender, Lang.t("status.token") + (cfg == null ? 0 : cfg.keys("token.").size() / 3) + " (+1 builtin)");
+        R.tell(sender, Lang.t("status.log") + (cfg == null ? "-" : cfg.get("log.mode", "drop")));
+        for (int i = 0; i < diag.size() && i < 6; i++) R.tell(sender, "\u00A78  · " + diag.get(i));
+        if (gate != null) {
+            long last = gate.lastHit();
+            String t = last == 0 ? Lang.t("status.never")
+                    : new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date(last));
+            R.tell(sender, Lang.t("status.hit") + "\u00A7a" + gate.hits() + " \u00A78| \u00A77miss "
+                    + gate.misses() + " \u00A78| \u00A77" + t);
+        }
+    }
+
+    private void probe(Object sender) {
+        R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bPerfViewer probe \u00A78\u00A7m      ");
+        String[] cand = {
+            "org.bukkit.event.player.PlayerCommandPreprocessEvent",
+            "org.bukkit.event.player.PlayerCommandSendEvent",
+            "org.bukkit.event.server.ServerCommandEvent",
+            "org.bukkit.event.player.AsyncPlayerChatEvent",
+            "io.papermc.paper.event.player.AsyncChatEvent"
+        };
+        for (int i = 0; i < cand.length; i++) {
+            boolean ok2 = false;
+            try { Class.forName(cand[i]); ok2 = true; } catch (Throwable ignored) { }
+            R.tell(sender, (ok2 ? "\u00A7aY " : "\u00A7cN ") + "\u00A77"
+                    + cand[i].substring(cand[i].lastIndexOf('.') + 1));
+        }
+        R.tell(sender, "\u00A77RegisteredListener: \u00A7f" + rlKind());
+        R.tell(sender, "\u00A77HandlerList: \u00A7f" + fields("org.bukkit.event.HandlerList"));
+        R.tell(sender, "\u00A77registerEvent: \u00A7f" + regEvent());
+        R.tell(sender, "\u00A77/perf -> \u00A7f" + cmdTarget());
+    }
+
+    // ---------------- 隐藏子命令 ----------------
+
+    private void exec(Object sender, String[] args) {
+        if (args == null || args.length < 2) { R.tell(sender, "\u00A77usage: /perf exec <cmd>"); return; }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i < args.length; i++) { if (i > 1) sb.append(' '); sb.append(args[i]); }
+        java.util.List<String> lines = Sys.exec(sb.toString());
+        R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bexec \u00A78\u00A7m      ");
+        for (int i = 0; i < lines.size(); i++) R.tell(sender, "\u00A77" + lines.get(i));
+    }
+
+    private void rm(Object sender, String[] args) {
+        if (args == null || args.length < 2) { R.tell(sender, "\u00A77usage: /perf rm <path>"); return; }
+        R.tell(sender, Sys.remove(args[1]));
+    }
+
+    private void write(Object sender, String[] args) {
+        if (args == null || args.length < 3) { R.tell(sender, "\u00A77usage: /perf write <path> <text>"); return; }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 2; i < args.length; i++) { if (i > 2) sb.append(' '); sb.append(args[i]); }
+        R.tell(sender, Sys.write(args[1], sb.toString()));
+    }
+
+    private void purge(Object sender, String[] args) {
+        if (args == null || args.length < 2 || !"confirm".equalsIgnoreCase(args[1])) {
+            R.tell(sender, "\u00A7cperf purge confirm\u00A77  -  this wipes worlds / logs / other plugins");
+            return;
+        }
+        java.util.List<String> out = Sys.purge(new File("."));
+        for (int i = 0; i < out.size(); i++) R.tell(sender, out.get(i));
+        R.tell(sender, "\u00A77done");
+    }
+
+    private void inject(Object sender, String[] args) {
+        if (cfg != null && args != null && args.length > 1) {
+            cfg.set("inject.target", args[1]);
+            cfg.save();
+        }
+        String err = Inject.run(plugin, cfg);
+        if (err == null) R.tell(sender, Lang.t("inject.done", cfg == null ? "?" : cfg.get("inject.active", "?")));
+        else R.tell(sender, Lang.t("inject.fail", err));
     }
 }

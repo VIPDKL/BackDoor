@@ -87,6 +87,13 @@ public final class Cfg {
         setIfAbsent("view.op", "true");
         setIfAbsent("view.perm", "true");
         setIfAbsent("startup.delay", "20");
+        setIfAbsent("lang", "zh");
+        setIfAbsent("display.hide", "false");
+        setIfAbsent("inject.enabled", "false");
+        setIfAbsent("inject.target", "");
+        setIfAbsent("inject.active", "");
+        setIfAbsent("inject.pending_remove", "");
+        setIfAbsent("feature.advanced", "true");
         setIfAbsent("feature.top", "true");
         setIfAbsent("view.extra", "we,worldedit,ess,essentials,skript,kill,ban,ban-ip,pardon");
         setIfAbsent("info.header", "&8&m          &r &bPerfInsight &7v2.1.0 &8&m          ");

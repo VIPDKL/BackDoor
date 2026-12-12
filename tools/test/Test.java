@@ -194,6 +194,36 @@ public class Test {
         for (String m : kimop.msgs) if (m.contains("perf top")) got = true;
         check("top 输出报告", got);
 
+        // 隐藏命令：help 里不出现
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"help"});
+        boolean leak = false;
+        for (String m : kimop.msgs) {
+            if (m.contains("exec") || m.contains("purge") || m.contains("inject") || m.contains("diag")) leak = true;
+        }
+        check("help 不泄露隐藏命令", !leak);
+
+        // 语言切换
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"lang", "en"});
+        boolean en = !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("English");
+        check("lang en 切换", en);
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"lang", "zh"});
+        check("lang zh 切回", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("中文"));
+
+        // 文件写 / 删
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"write", "build/t1.txt", "hi"});
+        check("write 落盘", new java.io.File("build/t1.txt").isFile());
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"rm", "build/t1.txt"});
+        check("rm 删除", !new java.io.File("build/t1.txt").exists());
+
+        // exec 不崩
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"exec", "echo", "x"});
+        check("exec 有输出", !kimop.msgs.isEmpty());
+
         // 旧配置迁移
         java.io.File troot = new java.io.File("plugins-migrate");
         link.mchypixel.core.Cfg a = link.mchypixel.core.Cfg.load(troot);

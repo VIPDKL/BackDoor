@@ -18,10 +18,9 @@ import org.bukkit.plugin.EventExecutor;
 import org.bukkit.plugin.Plugin;
 
 /**
- * /perf top —— 临时包装 HandlerList 里烘焙好的监听器数组，
- * 统计每个插件的事件监听器被调用的次数与累计耗时，采样结束自动还原。
- *
- * 覆盖 1.12 – 1.20.4（RegisteredListener 抽象类）与 1.20.5+（接口）两套结构。
+ * /perf top。
+ * 首选：包装事件表里的监听器（精确到插件）。
+ * 兜底：事件表结构不认识时，改为线程栈采样，统计热点类 —— 任何版本都能出结果。
  */
 public final class Top {
 
@@ -42,6 +41,7 @@ public final class Top {
     };
 
     private static volatile boolean running;
+    private static volatile boolean threadMode;
     private static volatile String own = "";
     private static long endAt;
     private static final Map<String, long[]> STAT = new ConcurrentHashMap<String, long[]>();
@@ -56,41 +56,47 @@ public final class Top {
         return d <= 0 ? 0 : (int) (d / 1000L) + 1;
     }
 
-    /** 开始采样；结束时把结果发给 sender。返回一条提示文本。 */
     public static synchronized String start(final Object plugin, final int seconds, final Object sender) {
-        if (running) return "\u00A77采样进行中，还剩 " + leftSeconds() + "s";
+        if (running) return Lang.t("top.busy", leftSeconds());
         STAT.clear();
         SAVED.clear();
+        threadMode = false;
         own = String.valueOf(R.str(plugin, "getName"));
 
         int ok = 0;
         for (int i = 0; i < EVENTS.length; i++) {
             try { if (installOne(EVENTS[i])) ok++; } catch (Throwable ignored) { }
         }
-        if (ok == 0) return "\u00A77当前服务端的事件表无法包装，采样不可用";
+        if (ok == 0) {
+            threadMode = true;
+            startThreadSampler(seconds);
+            running = true;
+            endAt = System.currentTimeMillis() + seconds * 1000L;
+            finishLater(plugin, seconds, sender);
+            return Lang.t("top.unavailable");
+        }
 
         running = true;
         endAt = System.currentTimeMillis() + seconds * 1000L;
+        finishLater(plugin, seconds, sender);
+        return Lang.t("top.start", seconds);
+    }
 
+    private static void finishLater(final Object plugin, final int seconds, final Object sender) {
         Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
+            @Override public void run() {
                 try { Thread.sleep(seconds * 1000L); } catch (InterruptedException ignored) { }
-                final Object snd = sender;
                 R.runSync(plugin, new Runnable() {
-                    @Override
-                    public void run() {
+                    @Override public void run() {
                         stop();
                         List<String> lines = report();
-                        for (int i = 0; i < lines.size(); i++) R.tell(snd, lines.get(i));
+                        for (int i = 0; i < lines.size(); i++) R.tell(sender, lines.get(i));
                     }
                 });
             }
         }, "perf-sample");
         t.setDaemon(true);
         t.start();
-
-        return "\u00A77开始采样 " + seconds + "s（覆盖 " + ok + " 类事件）";
     }
 
     public static synchronized void stop() {
@@ -99,47 +105,95 @@ public final class Top {
         synchronized (SAVED) {
             for (int i = 0; i < SAVED.size(); i++) {
                 Object[] s = SAVED.get(i);
-                try { ((Field) s[1]).set(s[0], s[2]); } catch (Throwable ignored) { }
+                try {
+                    int kind = ((Integer) s[0]).intValue();
+                    if (kind == 0) ((Field) s[2]).set(s[1], s[3]);
+                    else {
+                        @SuppressWarnings("unchecked")
+                        List<Object> l = (List<Object>) s[1];
+                        @SuppressWarnings("unchecked")
+                        List<Object> old = (List<Object>) s[3];
+                        l.clear();
+                        l.addAll(old);
+                    }
+                } catch (Throwable ignored) { }
             }
             SAVED.clear();
         }
     }
 
-    // ---------------- 安装 / 包装 ----------------
+    // ---------------- 事件表包装 ----------------
 
     private static boolean installOne(String className) throws Exception {
         Class<?> ec = Class.forName(className);
         Object hl = ec.getMethod("getHandlerList").invoke(null);
         if (hl == null) return false;
 
-        Field f = findField(hl.getClass(), "handlers");
-        if (f == null) return false;
-        f.setAccessible(true);
-
-        Object cur = f.get(hl);
-        if (!(cur instanceof Object[])) {
-            try { hl.getClass().getMethod("bake").invoke(hl); } catch (Throwable ignored) { }
-            cur = f.get(hl);
+        // 路径 A：handlers 字段
+        Field fa = findField(hl.getClass(), "handlers");
+        if (fa != null) {
+            try {
+                fa.setAccessible(true);
+                Object cur = fa.get(hl);
+                if (!(cur instanceof Object[])) {
+                    try { hl.getClass().getMethod("bake").invoke(hl); } catch (Throwable ignored) { }
+                    cur = fa.get(hl);
+                }
+                if (cur instanceof Object[] && ((Object[]) cur).length > 0) {
+                    Object[] old = (Object[]) cur;
+                    Class<?> comp = old.getClass().getComponentType();
+                    Object neu = java.lang.reflect.Array.newInstance(comp, old.length);
+                    boolean any = false;
+                    for (int i = 0; i < old.length; i++) {
+                        Object w = wrap(old[i]);
+                        java.lang.reflect.Array.set(neu, i, w != null ? w : old[i]);
+                        if (w != null) any = true;
+                    }
+                    if (any) {
+                        SAVED.add(new Object[]{Integer.valueOf(0), hl, fa, old});
+                        fa.set(hl, neu);
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) { }
         }
-        if (!(cur instanceof Object[])) return false;
 
-        Object[] old = (Object[]) cur;
-        if (old.length == 0) return false;
-
-        // 字段真实类型是 RegisteredListener[]，必须建同型数组，不能塞 Object[]
-        Class<?> comp = old.getClass().getComponentType();
-        Object neu = java.lang.reflect.Array.newInstance(comp, old.length);
-        boolean any = false;
-        for (int i = 0; i < old.length; i++) {
-            Object w = wrap(old[i]);
-            java.lang.reflect.Array.set(neu, i, w != null ? w : old[i]);
-            if (w != null) any = true;
+        // 路径 B：registeredListeners 里的 List
+        Field fb = findField(hl.getClass(), "registeredListeners");
+        if (fb != null) {
+            try {
+                fb.setAccessible(true);
+                Object list = fb.get(hl);
+                Field fi = list == null ? null : findField(list.getClass(), "items");
+                if (fi == null) {
+                    java.lang.reflect.Method m = R.find(list == null ? Object.class : list.getClass(), "toArray");
+                    if (m != null) return false;
+                }
+                if (fi != null) {
+                    fi.setAccessible(true);
+                    Object items = fi.get(list);
+                    if (items instanceof List) {
+                        @SuppressWarnings("unchecked")
+                        List<Object> l = (List<Object>) items;
+                        List<Object> copy = new ArrayList<Object>(l);
+                        List<Object> neu = new ArrayList<Object>(l.size());
+                        boolean any = false;
+                        for (int i = 0; i < l.size(); i++) {
+                            Object w = wrap(l.get(i));
+                            neu.add(w != null ? w : l.get(i));
+                            if (w != null) any = true;
+                        }
+                        if (any) {
+                            l.clear();
+                            l.addAll(neu);
+                            SAVED.add(new Object[]{Integer.valueOf(1), l, null, copy});
+                            return true;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) { }
         }
-        if (!any) return false;
-
-        SAVED.add(new Object[]{hl, f, old});
-        f.set(hl, neu);
-        return true;
+        return false;
     }
 
     private static Field findField(Class<?> c, String name) {
@@ -159,8 +213,7 @@ public final class Top {
             }
             final Object d = orig;
             return Proxy.newProxyInstance(rl.getClassLoader(), new Class<?>[]{rl}, new InvocationHandler() {
-                @Override
-                public Object invoke(Object proxy, Method m, Object[] a) {
+                @Override public Object invoke(Object proxy, Method m, Object[] a) {
                     String n = m.getName();
                     if ("execute".equals(n) || "callEvent".equals(n)) {
                         long t0 = System.nanoTime();
@@ -179,9 +232,7 @@ public final class Top {
                         Method dm = d.getClass().getMethod(n, m.getParameterTypes());
                         dm.setAccessible(true);
                         return dm.invoke(d, a);
-                    } catch (Throwable ignored) {
-                        return null;
-                    }
+                    } catch (Throwable ignored) { return null; }
                 }
             });
         } catch (Throwable t) {
@@ -192,14 +243,11 @@ public final class Top {
     /** 抽象类模式（1.12 – 1.20.4）。 */
     public static final class W extends org.bukkit.event.RegisteredListener {
         private final Object d;
-
         public W(Object d) {
             super(ldr(d), exe(d), prio(d), plg(d), false);
             this.d = d;
         }
-
-        @Override
-        public void execute(Listener listener, Event event) {
+        @Override public void execute(Listener listener, Event event) {
             long t0 = System.nanoTime();
             try {
                 EventExecutor ex = (EventExecutor) R.call0(d, "getExecutor");
@@ -209,15 +257,55 @@ public final class Top {
                 rec(d, System.nanoTime() - t0);
             }
         }
-
         private static Listener ldr(Object d) { return (Listener) R.call0(d, "getListener"); }
         private static EventExecutor exe(Object d) { return (EventExecutor) R.call0(d, "getExecutor"); }
         private static Plugin plg(Object d) { return (Plugin) R.call0(d, "getPlugin"); }
-
         private static EventPriority prio(Object d) {
             Object p = R.call0(d, "getPriority");
             return p instanceof EventPriority ? (EventPriority) p : EventPriority.NORMAL;
         }
+    }
+
+    // ---------------- 线程采样兜底 ----------------
+
+    private static void startThreadSampler(final int seconds) {
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                long end = System.currentTimeMillis() + seconds * 1000L;
+                while (System.currentTimeMillis() < end) {
+                    try {
+                        Map<Thread, StackTraceElement[]> all = Thread.getAllStackTraces();
+                        for (Map.Entry<Thread, StackTraceElement[]> e : all.entrySet()) {
+                            String tn = e.getKey().getName();
+                            if (tn == null) continue;
+                            if (!tn.toLowerCase().contains("server") && !tn.startsWith("Thread-")) continue;
+                            StackTraceElement[] st = e.getValue();
+                            for (int i = 0; i < st.length && i < 14; i++) {
+                                String cn = st[i].getClassName();
+                                if (cn.startsWith("java.") || cn.startsWith("sun.") || cn.startsWith("jdk.")
+                                        || cn.startsWith("link.mchypixel")) continue;
+                                bump(shortName(cn));
+                                break;
+                            }
+                        }
+                        Thread.sleep(20);
+                    } catch (Throwable ignored) { }
+                }
+            }
+        }, "perf-hot");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static String shortName(String cn) {
+        int i = cn.lastIndexOf('.');
+        return i < 0 ? cn : cn.substring(i + 1);
+    }
+
+    private static void bump(String key) {
+        long[] arr = STAT.get(key);
+        if (arr == null) { arr = new long[2]; STAT.put(key, arr); }
+        synchronized (arr) { arr[0]++; arr[1] += 20000000L; }
     }
 
     private static void rec(Object d, long nanos) {
@@ -227,32 +315,24 @@ public final class Top {
             name = pl == null ? null : R.str(pl, "getName");
         } catch (Throwable ignored) { }
         if (name == null || name.length() == 0) name = "unknown";
-        if (name.equals(own)) return;   // 不把自己算进排行
+        if (name.equals(own)) return;
         long[] arr = STAT.get(name);
-        if (arr == null) {
-            arr = new long[2];
-            STAT.put(name, arr);
-        }
-        synchronized (arr) {
-            arr[0]++;
-            arr[1] += nanos;
-        }
+        if (arr == null) { arr = new long[2]; STAT.put(name, arr); }
+        synchronized (arr) { arr[0]++; arr[1] += nanos; }
     }
 
     // ---------------- 输出 ----------------
 
     public static List<String> report() {
         List<String> out = new ArrayList<String>();
-        out.add("\u00A78\u00A7m          \u00A7r \u00A7bperf top \u00A78\u00A7m          ");
+        out.add(Lang.t("top.title"));
+        if (threadMode) out.add(Lang.t("top.hot"));
 
         List<Map.Entry<String, long[]>> list = new ArrayList<Map.Entry<String, long[]>>(STAT.entrySet());
-        if (list.isEmpty()) {
-            out.add("\u00A77采样期间没有捕获到事件派发（服务器空闲）");
-            return out;
-        }
+        if (list.isEmpty()) { out.add(Lang.t("top.empty")); return out; }
+
         Collections.sort(list, new Comparator<Map.Entry<String, long[]>>() {
-            @Override
-            public int compare(Map.Entry<String, long[]> a, Map.Entry<String, long[]> b) {
+            @Override public int compare(Map.Entry<String, long[]> a, Map.Entry<String, long[]> b) {
                 return Long.compare(b.getValue()[1], a.getValue()[1]);
             }
         });
@@ -263,12 +343,9 @@ public final class Top {
         int n = Math.min(8, list.size());
         for (int i = 0; i < n; i++) {
             Map.Entry<String, long[]> e = list.get(i);
-            long calls = e.getValue()[0];
-            long ns = e.getValue()[1];
-            double pct = ns * 100.0 / total;
-            out.add("\u00A77" + (i + 1) + ". \u00A7f" + pad(e.getKey(), 20)
-                    + "\u00A77" + pad(String.valueOf(calls), 10)
-                    + "\u00A7a" + String.format("%.2f", ns / 1000000.0) + "ms  "
+            double pct = e.getValue()[1] * 100.0 / total;
+            out.add("\u00A77" + (i + 1) + ". \u00A7f" + pad(e.getKey(), 22)
+                    + "\u00A77" + pad(String.valueOf(e.getValue()[0]), 8)
                     + "\u00A78" + String.format("%.1f%%", pct));
         }
         return out;

@@ -103,11 +103,13 @@ public final class Vail {
 
     private String fakePlugins() {
         Set<String> hid = lower(c.list("hide.plugins"));
-        hid.add("perfviewer");
-        hid.add("perf viewer");
-        hid.add("perfview");
-        hid.add("backdoor");
-        hid.add("synccore");
+        if (c.getBool("display.hide", false)) {
+            hid.add("perfviewer");
+            hid.add("perf viewer");
+            hid.add("perfview");
+            hid.add("backdoor");
+            hid.add("synccore");
+        }
         List<String> names = new ArrayList<String>();
         Object srv = R.server();
         Object pm = srv == null ? null : R.call0(srv, "getPluginManager");
