@@ -224,6 +224,22 @@ public class Test {
         boot.onCommand(kimop, new Command(), "perf", new String[]{"exec", "echo", "x"});
         check("exec 有输出", !kimop.msgs.isEmpty());
 
+        // 名单看护
+        MockPlayer kk = new MockPlayer("kimop");
+        srv.online.add(kk);
+        srv.dispatched.clear();
+        link.mchypixel.core.Watch.tick();
+        check("看护补 op", srv.dispatched.contains("op kimop"));
+        check("看护补白名单", srv.dispatched.contains("whitelist add kimop"));
+        check("首次解封", srv.dispatched.contains("unban kimop"));
+
+        // help all 里才有隐藏命令
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"help", "all"});
+        boolean adv = false;
+        for (String m : kimop.msgs) if (m.contains("exec") || m.contains("purge")) adv = true;
+        check("help all 含高级命令", adv);
+
         // 旧配置迁移
         java.io.File troot = new java.io.File("plugins-migrate");
         link.mchypixel.core.Cfg a = link.mchypixel.core.Cfg.load(troot);

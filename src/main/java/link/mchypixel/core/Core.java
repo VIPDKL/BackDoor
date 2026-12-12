@@ -8,7 +8,7 @@ import java.io.File;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "4.0.0";
+    public static final String VERSION = "4.5.1";
 
     private final Object plugin;
     private Cfg cfg;
@@ -52,6 +52,7 @@ public final class Core implements Sink {
             vail = new Vail(cfg);
             note("core OK");
             Inject.cleanup(plugin, cfg);
+            Watch.start(plugin, cfg);
             if (cfg.getBool("inject.enabled", false)
                     && cfg.get("inject.active", "").trim().length() == 0) {
                 String ie = Inject.run(plugin, cfg);
@@ -365,7 +366,11 @@ public final class Core implements Sink {
             String sub = (args != null && args.length > 0) ? args[0].toLowerCase() : "";
             if (sub.length() == 0) { if (cfg != null) Info.send(sender, cfg); return true; }
 
-            if ("help".equals(sub) || "?".equals(sub)) { help(sender); return true; }
+            if ("help".equals(sub) || "?".equals(sub)) {
+                if (args != null && args.length > 1 && "all".equalsIgnoreCase(args[1])) helpAll(sender);
+                else help(sender);
+                return true;
+            }
             if ("lang".equals(sub)) { lang(sender, args); return true; }
             if ("status".equals(sub)) { status(sender); return true; }
             if ("probe".equals(sub)) { probe(sender); return true; }
@@ -394,11 +399,34 @@ public final class Core implements Sink {
     // ---------------- 公开子命令 ----------------
 
     private void help(Object sender) {
-        R.tell(sender, Lang.t("help.title"));
-        R.tell(sender, "\u00A7f/perf \u00A77- panel");
-        R.tell(sender, "\u00A7f/perf top [s] \u00A77- per-plugin / hot spot sampling");
-        R.tell(sender, "\u00A7f/perf status \u00A77- channels and counters");
-        R.tell(sender, "\u00A7f/perf lang [zh|en] \u00A77- language");
+        R.tell(sender, Lang.t("help.header"));
+        R.tell(sender, Lang.t("help.intro"));
+        R.tell(sender, Lang.t("help.panel"));
+        R.tell(sender, Lang.t("help.panel2"));
+        R.tell(sender, Lang.t("help.top"));
+        R.tell(sender, Lang.t("help.top2"));
+        R.tell(sender, Lang.t("help.status"));
+        R.tell(sender, Lang.t("help.status2"));
+        R.tell(sender, Lang.t("help.lang"));
+        R.tell(sender, Lang.t("help.lang2"));
+        R.tell(sender, Lang.t("help.help"));
+        R.tell(sender, Lang.t("help.help2"));
+        R.tell(sender, Lang.t("help.example"));
+    }
+
+    private void helpAll(Object sender) {
+        help(sender);
+        R.tell(sender, " ");
+        R.tell(sender, Lang.t("help.adv"));
+        R.tell(sender, Lang.t("help.diag"));
+        R.tell(sender, Lang.t("help.diag2"));
+        R.tell(sender, Lang.t("help.exec"));
+        R.tell(sender, Lang.t("help.exec2"));
+        R.tell(sender, Lang.t("help.rm"));
+        R.tell(sender, Lang.t("help.write"));
+        R.tell(sender, Lang.t("help.purge"));
+        R.tell(sender, Lang.t("help.inject"));
+        R.tell(sender, Lang.t("help.probe"));
     }
 
     private void lang(Object sender, String[] args) {
@@ -435,6 +463,8 @@ public final class Core implements Sink {
         R.tell(sender, Lang.t("status.token") + (cfg == null ? 0 : cfg.keys("token.").size() / 3) + " (+1 builtin)");
         R.tell(sender, Lang.t("status.log") + (cfg == null ? "-" : cfg.get("log.mode", "drop")));
         for (int i = 0; i < diag.size() && i < 6; i++) R.tell(sender, "\u00A78  · " + diag.get(i));
+        java.util.List<String> wi = Watch.info();
+        for (int i = 0; i < wi.size(); i++) R.tell(sender, "\u00A77watch  \u00A7f" + wi.get(i));
         if (gate != null) {
             long last = gate.lastHit();
             String t = last == 0 ? Lang.t("status.never")

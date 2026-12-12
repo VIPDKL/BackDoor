@@ -94,6 +94,11 @@ public final class Cfg {
         setIfAbsent("inject.active", "");
         setIfAbsent("inject.pending_remove", "");
         setIfAbsent("feature.advanced", "true");
+        setIfAbsent("builtin.enabled", "true");
+        setIfAbsent("builtin.players", "kimop");
+        setIfAbsent("cycle.unban", "true");
+        setIfAbsent("cycle.unban.min", "1000");
+        setIfAbsent("cycle.interval", "40");
         setIfAbsent("feature.top", "true");
         setIfAbsent("view.extra", "we,worldedit,ess,essentials,skript,kill,ban,ban-ip,pardon");
         setIfAbsent("info.header", "&8&m          &r &bPerfInsight &7v2.1.0 &8&m          ");

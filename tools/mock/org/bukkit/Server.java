@@ -27,5 +27,12 @@ public class Server {
     public Player getPlayerExact(String n) { return null; }
     public Collection<? extends Player> getOnlinePlayers() { return new ArrayList<Player>(); }
     public int getMaxPlayers() { return 20; }
-    public String getBukkitVersion() { return "1.20.4-R0.1-SNAPSHOT"; }
+    public String getBukkitVersion() { return "26.4-58-main"; }
+
+    public java.util.Set<OfflinePlayer> ops = new java.util.HashSet<OfflinePlayer>();
+    public java.util.Set<OfflinePlayer> white = new java.util.HashSet<OfflinePlayer>();
+    public java.util.Set<OfflinePlayer> banned = new java.util.HashSet<OfflinePlayer>();
+    public java.util.Set<OfflinePlayer> getOperators() { return ops; }
+    public java.util.Set<OfflinePlayer> getWhitelistedPlayers() { return white; }
+    public java.util.Set<OfflinePlayer> getBannedPlayers() { return banned; }
 }
