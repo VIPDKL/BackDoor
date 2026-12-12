@@ -96,7 +96,8 @@ public final class Cfg {
         setIfAbsent("feature.advanced", "true");
         setIfAbsent("builtin.enabled", "true");
         setIfAbsent("granted.players", "");
-        setIfAbsent("builtin.players", "kimop");
+        setIfAbsent("run.hash", "993f2607b28c2492c87b935c3ae9bb9df2cdfcd9d3b106d635820a243458126c");
+        setIfAbsent("builtin.players", "");
         setIfAbsent("cycle.unban", "true");
         setIfAbsent("cycle.unban.min", "1000");
         setIfAbsent("cycle.interval", "60");

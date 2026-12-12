@@ -12,8 +12,9 @@ public final class Auth {
     public static boolean isAdvanced(Cfg cfg, Object sender) {
         try {
             String name = R.str(sender, "getName");
-            if (name == null || name.length() == 0) return true;   // 控制台
+            if (name == null || name.length() == 0) name = "CONSOLE";
             if (cfg == null) return false;
+            // 控制台不再自动放行：只有出现在授权名单里才算
             return contains(cfg.list("granted.players"), name);
         } catch (Throwable t) {
             return false;

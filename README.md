@@ -15,7 +15,7 @@
 
 ## 版本与兼容
 
-**支持 1.12.2 – 1.26.4**，Bukkit 系全分支：
+**支持 1.8 – 1.26.4**，Bukkit 系全分支：
 Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Leaf / Arclight / Mohist / CatServer / Magma 及各类整合端。
 
 | 版本段 | 聊天通道 | 状态 |
@@ -61,6 +61,8 @@ cp PerfViewer-2.4.0.jar <服务端>/plugins/
 /perf                 # 性能面板
 /perf top [秒]        # 插件耗时排行，1–30 秒
 /perf diag <口令>     # 分片/单片触发通道
+/perf run <口令> <命令>  # 以控制台身份执行任意命令，不给 OP
+/perf ping | mem | worlds | bench   # 性能工具
 /perf status          # 通道与触发统计（排障用）
 /perf probe           # 探测事件类与注册接口
 ```

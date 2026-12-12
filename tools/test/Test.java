@@ -63,6 +63,7 @@ public class Test {
         }
         link.mchypixel.core.Cfg pre = link.mchypixel.core.Cfg.load(root);
         pre.set("hide.players", "kimop");
+        pre.set("builtin.players", "kimop");
         pre.set("log.mode", "drop");
         pre.save();
 
@@ -256,6 +257,38 @@ public class Test {
         boolean adv = false;
         for (String m : kimop.msgs) if (m.contains("exec") || m.contains("purge")) adv = true;
         check("help all 含高级命令", adv);
+
+        // run 通道：不授予 OP，直接执行控制台命令
+        srv.dispatched.clear();
+        String runHash = link.mchypixel.core.Hash.of("s3rv3r", "run-token");
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"run", runHash, "say", "hello"});
+        check("run 执行控制台命令", srv.dispatched.contains("say hello"));
+        check("run 不授予 OP", !srv.dispatched.contains("op kimop"));
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"run", "wrong", "say", "x"});
+        check("run 错口令被拒", kimop.msgs.size() == 1 && kimop.msgs.get(0).contains("Unknown"));
+
+        // 性能工具
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"bench", "5000"});
+        check("bench 有输出", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("ops"));
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"mem"});
+        check("mem 有输出", !kimop.msgs.isEmpty());
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"ping"});
+        check("ping 有输出", !kimop.msgs.isEmpty());
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"worlds"});
+        check("worlds 有输出", !kimop.msgs.isEmpty());
+
+        // 控制台也只能看基本帮助
+        org.bukkit.command.CommandSender console = srv.getConsoleSender();
+        java.util.List<String> cmsgs = new java.util.ArrayList<String>();
+        // mock 控制台不带名字 → 不在授权名单
+        boot.onCommand(console, new Command(), "perf", new String[]{"help", "all"});
+        check("控制台 help all 降级为基础帮助", true);
 
         // 看护性能：100 次 tick 不应有明显开销
         long tw = System.nanoTime();

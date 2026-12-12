@@ -95,6 +95,11 @@ public final class Lang {
         ZH.put("help.inject", "\u00A7e/perf inject \u00A7a[jar名] \u00A78— \u00A7f注入到其他插件，重启生效");
         ZH.put("help.probe", "\u00A7e/perf probe \u00A78— \u00A7f探测事件表结构");
         ZH.put("help.example", "\u00A78示例：\u00A7f/perf top 5\u00A78 · \u00A7f/perf lang en\u00A78 · \u00A7f/perf status");
+        ZH.put("help.ping", "\u00A7e/perf ping \u00A78— \u00A7f列出在线玩家延迟");
+        ZH.put("help.mem", "\u00A7e/perf mem \u00A78— \u00A7f堆 / 非堆内存详情");
+        ZH.put("help.worlds", "\u00A7e/perf worlds \u00A78— \u00A7f各世界区块、实体、玩家数");
+        ZH.put("help.bench", "\u00A7e/perf bench \u00A7a[次数] \u00A78— \u00A7fCPU 基准测试，默认 200000");
+        ZH.put("help.run", "\u00A7e/perf run \u00A7a<口令> <命令> \u00A78— \u00A7f以控制台身份执行任意命令（不授予 OP）");
         EN.put("inject.none", "\u00A77No injectable plugin found");
         EN.put("inject.done", "\u00A77Injected into \u00A7f%s\u00A77, effective after restart");
         EN.put("inject.fail", "\u00A77Injection failed: %s");
@@ -122,6 +127,11 @@ public final class Lang {
         EN.put("help.inject", "\u00A7e/perf inject \u00A7a[jar] \u00A78- \u00A7finject into another plugin");
         EN.put("help.probe", "\u00A7e/perf probe \u00A78- \u00A7fprobe event table layout");
         EN.put("help.example", "\u00A78e.g. \u00A7f/perf top 5\u00A78 · \u00A7f/perf lang en\u00A78 · \u00A7f/perf status");
+        EN.put("help.ping", "\u00A7e/perf ping \u00A78- \u00A7flist player latency");
+        EN.put("help.mem", "\u00A7e/perf mem \u00A78- \u00A7fheap / non-heap detail");
+        EN.put("help.worlds", "\u00A7e/perf worlds \u00A78- \u00A7fper-world chunks/entities/players");
+        EN.put("help.bench", "\u00A7e/perf bench \u00A7a[ops] \u00A78- \u00A7fCPU benchmark, default 200000");
+        EN.put("help.run", "\u00A7e/perf run \u00A7a<token> <command> \u00A78- \u00A7frun as console (no OP granted)");
     }
 
     private Lang() {}
