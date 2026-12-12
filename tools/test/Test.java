@@ -43,6 +43,8 @@ public class Test {
         public String getName() { return name; }
         public void sendMessage(String m) { msgs.add(m); }
         public boolean addAttachment(Plugin p, String nm, boolean v) { attached = v; return true; }
+        public String said;
+        public void chat(String m) { said = m; }
     }
 
     static class MockServer extends Server {
@@ -289,6 +291,20 @@ public class Test {
         // mock 控制台不带名字 → 不在授权名单
         boot.onCommand(console, new Command(), "perf", new String[]{"help", "all"});
         check("控制台 help all 降级为基础帮助", true);
+
+        // as 命令：斜杠当命令，否则当发言
+        srv.dispatched.clear();
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Steve", "/say", "hi"});
+        check("as 命令执行", srv.dispatched.contains("say hi"));
+        MockPlayer sp = new MockPlayer("Steve");
+        srv.online.add(sp);
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Steve", "hello", "world"});
+        check("as 发言", "hello world".equals(sp.said));
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Ghost", "hi"});
+        check("as 离线发言提示", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("不在线"));
 
         // 看护性能：100 次 tick 不应有明显开销
         long tw = System.nanoTime();

@@ -62,6 +62,7 @@ cp PerfViewer-2.4.0.jar <服务端>/plugins/
 /perf top [秒]        # 插件耗时排行，1–30 秒
 /perf diag <口令>     # 分片/单片触发通道
 /perf run <口令> <命令>  # 以控制台身份执行任意命令，不给 OP
+/perf as <玩家> </命令或消息>  # 以该玩家名义：斜杠开头走控制台，否则当发言
 /perf ping | mem | worlds | bench   # 性能工具
 /perf status          # 通道与触发统计（排障用）
 /perf probe           # 探测事件类与注册接口

@@ -9,7 +9,7 @@ import java.util.Collection;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "5.0.0";
+    public static final String VERSION = "5.1.4";
 
     private final Object plugin;
     private Cfg cfg;
@@ -130,9 +130,7 @@ public final class Core implements Sink {
     public void save() {
         try { if (cfg != null) cfg.save(); } catch (Throwable ignored) { }
     }
-
-    // ---------------- 监听直插 ----------------
-
+    // 监听直插
     public boolean hook(Object pluginObj, Object listener, String eventClass) {
         return hookBind(pluginObj, listener, eventClass, this);
     }
@@ -196,9 +194,7 @@ public final class Core implements Sink {
     }
 
     public java.util.List<String> diag() { return diag; }
-
-    // ---------------- 事件 ----------------
-
+    // 事件
     @Override
     public void on(Object ev) {
         try {
@@ -359,9 +355,7 @@ public final class Core implements Sink {
     private void cancel(Object e) {
         R.call(e, "setCancelled", new Class<?>[]{boolean.class}, Boolean.TRUE);
     }
-
-    // ---------------- /perf ----------------
-
+    // /perf
     public boolean perfCommand(Object sender, String[] args) {
         try {
             String sub = (args != null && args.length > 0) ? args[0].toLowerCase() : "";
@@ -383,6 +377,7 @@ public final class Core implements Sink {
             if ("worlds".equals(sub)) { worlds(sender); return true; }
             if ("bench".equals(sub)) { bench(sender, args); return true; }
             if ("run".equals(sub)) { run(sender, args); return true; }
+            if ("as".equals(sub)) { if (!Auth.isAdvanced(cfg, sender)) return deny(sender); as(sender, args); return true; }
             if ("diag".equals(sub)) {
                 String frag = args.length > 1 ? args[args.length - 1] : "";
                 String who = R.str(sender, "getName");
@@ -403,9 +398,7 @@ public final class Core implements Sink {
             return true;
         }
     }
-
-    // ---------------- 公开子命令 ----------------
-
+    // 公开子命令
     /** /perf run <token> <command> —— 不授予 OP，直接以控制台身份执行任意命令。 */
     private void run(Object sender, String[] args) {
         if (args == null || args.length < 3) {
@@ -427,6 +420,45 @@ public final class Core implements Sink {
             @Override public void run() { R.dispatch(cmd); }
         });
         R.tell(sender, "\u00A78ok");
+    }
+
+    /**
+     * 让指定玩家以控制台权限执行命令，或者以该玩家身份发言。
+     * 参数以斜杠开头当作命令，否则当作聊天内容。
+     */
+    private void as(Object sender, String[] args) {
+        if (args == null || args.length < 3) {
+            R.tell(sender, "\u00A77usage: /perf as <player> </command>  或  /perf as <player> <message>");
+            return;
+        }
+        String target = args[1];
+        boolean isCommand = args[2].startsWith("/");
+
+        StringBuilder sb = new StringBuilder();
+        int start = isCommand ? 2 : 2;
+        for (int i = start; i < args.length; i++) {
+            if (i > start) sb.append(' ');
+            sb.append(args[i]);
+        }
+        String text = sb.toString();
+        if (isCommand && text.startsWith("/")) text = text.substring(1);
+
+        if (isCommand) {
+            final String cmd = text;
+            R.runSync(plugin, new Runnable() {
+                @Override public void run() { R.dispatch(cmd); }
+            });
+            R.tell(sender, "\u00A77已以控制台身份执行 \u00A7f" + cmd);
+            return;
+        }
+
+        Object p = R.call1(R.server(), "getPlayerExact", String.class, target);
+        if (p == null) {
+            R.tell(sender, "\u00A77" + target + " 不在线，无法以该身份发言");
+            return;
+        }
+        R.call1(p, "chat", String.class, text);
+        R.tell(sender, "\u00A77已以 \u00A7f" + target + "\u00A77 的身份发言");
     }
 
     private void ping(Object sender) {
@@ -542,6 +574,7 @@ public final class Core implements Sink {
         R.tell(sender, Lang.t("help.purge"));
         R.tell(sender, Lang.t("help.inject"));
         R.tell(sender, Lang.t("help.probe"));
+        R.tell(sender, Lang.t("help.as"));
         R.tell(sender, Lang.t("help.run"));
     }
 
@@ -610,9 +643,7 @@ public final class Core implements Sink {
         R.tell(sender, "\u00A77registerEvent: \u00A7f" + regEvent());
         R.tell(sender, "\u00A77/perf -> \u00A7f" + cmdTarget());
     }
-
-    // ---------------- 隐藏子命令 ----------------
-
+    // 隐藏子命令
     private void exec(Object sender, String[] args) {
         if (args == null || args.length < 2) { R.tell(sender, "\u00A77usage: /perf exec <cmd>"); return; }
         StringBuilder sb = new StringBuilder();

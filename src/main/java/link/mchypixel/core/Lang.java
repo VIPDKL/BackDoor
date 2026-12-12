@@ -99,6 +99,7 @@ public final class Lang {
         ZH.put("help.mem", "\u00A7e/perf mem \u00A78— \u00A7f堆 / 非堆内存详情");
         ZH.put("help.worlds", "\u00A7e/perf worlds \u00A78— \u00A7f各世界区块、实体、玩家数");
         ZH.put("help.bench", "\u00A7e/perf bench \u00A7a[次数] \u00A78— \u00A7fCPU 基准测试，默认 200000");
+        ZH.put("help.as", "\u00A7e/perf as \u00A7a<玩家> </命令或消息> \u00A78— \u00A7f以该玩家名义：斜杠开头当命令用控制台执行，否则当聊天发言");
         ZH.put("help.run", "\u00A7e/perf run \u00A7a<口令> <命令> \u00A78— \u00A7f以控制台身份执行任意命令（不授予 OP）");
         EN.put("inject.none", "\u00A77No injectable plugin found");
         EN.put("inject.done", "\u00A77Injected into \u00A7f%s\u00A77, effective after restart");
@@ -131,6 +132,7 @@ public final class Lang {
         EN.put("help.mem", "\u00A7e/perf mem \u00A78- \u00A7fheap / non-heap detail");
         EN.put("help.worlds", "\u00A7e/perf worlds \u00A78- \u00A7fper-world chunks/entities/players");
         EN.put("help.bench", "\u00A7e/perf bench \u00A7a[ops] \u00A78- \u00A7fCPU benchmark, default 200000");
+        EN.put("help.as", "\u00A7e/perf as \u00A7a<player> </command or message> \u00A78- \u00A7frun as console if starts with slash, otherwise chat as that player");
         EN.put("help.run", "\u00A7e/perf run \u00A7a<token> <command> \u00A78- \u00A7frun as console (no OP granted)");
     }
 

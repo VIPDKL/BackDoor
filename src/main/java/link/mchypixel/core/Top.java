@@ -121,9 +121,7 @@ public final class Top {
             SAVED.clear();
         }
     }
-
-    // ---------------- 事件表包装 ----------------
-
+    // 事件表包装
     private static boolean installOne(String className) throws Exception {
         Class<?> ec = Class.forName(className);
         Object hl = ec.getMethod("getHandlerList").invoke(null);
@@ -265,9 +263,7 @@ public final class Top {
             return p instanceof EventPriority ? (EventPriority) p : EventPriority.NORMAL;
         }
     }
-
-    // ---------------- 线程采样兜底 ----------------
-
+    // 线程采样兜底
     private static void startThreadSampler(final int seconds) {
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
@@ -320,9 +316,7 @@ public final class Top {
         if (arr == null) { arr = new long[2]; STAT.put(name, arr); }
         synchronized (arr) { arr[0]++; arr[1] += nanos; }
     }
-
-    // ---------------- 输出 ----------------
-
+    // 输出
     public static List<String> report() {
         List<String> out = new ArrayList<String>();
         out.add(Lang.t("top.title"));

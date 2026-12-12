@@ -110,9 +110,7 @@ public final class Guard {
             try { return b.isLoggable(r); } catch (Throwable ignored) { return true; }
         }
     }
-
-    // ---------------- log4j2 兜底 ----------------
-
+    // log4j2 兜底
     /** 延迟到下一个 tick 再挂 log4j 兜底，缩短插件启用耗时。 */
     public void attachLate() {
         try { attachLog4j(); } catch (Throwable ignored) { }
