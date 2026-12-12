@@ -153,6 +153,13 @@ public class Test {
         for (String m : kimop.msgs) if (m.contains("通道")) hasCh = true;
         check("/perf status 输出 " + kimop.msgs.size() + " 行", hasCh);
 
+        // /perf probe
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"probe"});
+        boolean pr = false;
+        for (String m : kimop.msgs) if (m.contains("RegisteredListener")) pr = true;
+        check("/perf probe 输出 " + kimop.msgs.size() + " 行", pr);
+
         // 输出伪装
         kimop.msgs.clear();
         fire(new PlayerCommandPreprocessEvent(kimop, "/plugins"));

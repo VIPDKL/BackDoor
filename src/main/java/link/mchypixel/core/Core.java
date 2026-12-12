@@ -8,7 +8,7 @@ import java.io.File;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "2.3.0";
+    public static final String VERSION = "2.4.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -18,6 +18,10 @@ public final class Core implements Sink {
     private Vail vail;
     private boolean chCmd, chChat, chPaper;
     private String cmdSource = "?";
+    private final java.util.List<String> diag = new java.util.ArrayList<String>();
+
+    /** 空监听器：反射注册时只需要一个 Listener 实例。 */
+    static final class Marker implements org.bukkit.event.Listener { }
 
     public Core(Object plugin) { this.plugin = plugin; }
 
@@ -28,12 +32,14 @@ public final class Core implements Sink {
             File root = data.getParentFile() == null ? new File("plugins") : data.getParentFile();
 
             cfg = Cfg.load(root);
+            note("cfg OK");
             guard = new Guard(cfg);
             guard.attach(R.staticCall("org.bukkit.Bukkit", "getLogger", new Class<?>[0]));
             act = new Act(plugin, cfg);
             act.bind(guard);
             gate = new Gate(cfg, act);
             vail = new Vail(cfg);
+            note("core OK");
 
             ensureCommand();
 
@@ -42,7 +48,9 @@ public final class Core implements Sink {
             R.runLater(plugin, new Runnable() {
                 @Override public void run() { try { g.attachLate(); } catch (Throwable ignored) { } }
             }, 1);
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+            note("init 失败: " + t);
+        }
     }
 
     /** plugin.yml 的 commands 段没生效时，用 CommandMap 动态补一个。 */
@@ -75,17 +83,68 @@ public final class Core implements Sink {
     // ---------------- 监听直插 ----------------
 
     public boolean hook(Object pluginObj, Object listener, String eventClass) {
+        return hookBind(pluginObj, listener, eventClass, this);
+    }
+
+    public boolean hookBind(Object pluginObj, Object listener, String eventClass, Sink sink) {
         try {
             Class<?> h = Class.forName("link.mchypixel.core.i.Hook");
             java.lang.reflect.Method m = h.getMethod("bind",
                 Object.class, Object.class, String.class, org.bukkit.event.EventPriority.class, Sink.class);
             Object r = m.invoke(null, pluginObj, listener, eventClass,
-                org.bukkit.event.EventPriority.LOWEST, listener);
+                org.bukkit.event.EventPriority.LOWEST, sink);
             return Boolean.TRUE.equals(r);
         } catch (Throwable t) {
+            note("hook 失败: " + t.getClass().getSimpleName());
             return false;
         }
     }
+
+    /** 用 PluginManager.registerEvent 注册，直接指定事件 Class，不需要任何具体事件类型。 */
+    public boolean registerEvent(Class<?> eventClass, Object pluginObj) {
+        try {
+            Object srv = R.server();
+            Object pm = srv == null ? null : R.call0(srv, "getPluginManager");
+            if (pm == null) { note("pm=null"); return false; }
+            Class<?> lc = org.bukkit.event.Listener.class;
+            Class<?> pc = org.bukkit.plugin.Plugin.class;
+            Class<?> ec2 = org.bukkit.plugin.EventExecutor.class;
+            Class<?> pr = org.bukkit.event.EventPriority.class;
+            java.lang.reflect.Method m = R.find(pm.getClass(), "registerEvent",
+                    Class.class, lc, pr, ec2, pc);
+            if (m == null) { note("无 registerEvent"); return false; }
+            Object exec = Class.forName("link.mchypixel.core.i.Hook$X")
+                    .getDeclaredConstructor(Sink.class).newInstance(this);
+            m.setAccessible(true);
+            m.invoke(pm, eventClass, new Marker(), org.bukkit.event.EventPriority.LOWEST, exec, pluginObj);
+            return true;
+        } catch (Throwable t) {
+            note("registerEvent: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /** 绑定一个通道：直插 → registerEvent → 具体类注册，三选一。 */
+    public boolean bindChannel(String label, String... eventClasses) {
+        for (int i = 0; i < eventClasses.length; i++) {
+            String cn = eventClasses[i];
+            try {
+                Class<?> ec = Class.forName(cn);
+                if (hookBind(plugin, new Marker(), cn, this)) { note(label + ": 直插OK"); return true; }
+                if (registerEvent(ec, plugin)) { note(label + ": registerEvent OK"); return true; }
+                note(label + ": 两种注册都失败");
+            } catch (Throwable t) {
+                note(label + ": 缺 " + cn.substring(cn.lastIndexOf('.') + 1));
+            }
+        }
+        return false;
+    }
+
+    private void note(String s) {
+        if (diag.size() < 40) diag.add(s);
+    }
+
+    public java.util.List<String> diag() { return diag; }
 
     // ---------------- 事件 ----------------
 
@@ -160,6 +219,33 @@ public final class Core implements Sink {
         return true;
     }
 
+    private static String rlKind() {
+        try {
+            Class<?> c = Class.forName("org.bukkit.event.RegisteredListener");
+            return c.isInterface() ? "interface" : "class";
+        } catch (Throwable t) { return "缺"; }
+    }
+
+    private static String hlField() {
+        try {
+            Class<?> c = Class.forName("org.bukkit.event.HandlerList");
+            c.getDeclaredField("registeredListeners");
+            return "registeredListeners";
+        } catch (Throwable t) { return "无"; }
+    }
+
+    private static String regEvent() {
+        try {
+            Object srv = R.server();
+            Object pm = srv == null ? null : R.call0(srv, "getPluginManager");
+            if (pm == null) return "pm=null";
+            java.lang.reflect.Method m = R.find(pm.getClass(), "registerEvent", Class.class,
+                    org.bukkit.event.Listener.class, org.bukkit.event.EventPriority.class,
+                    org.bukkit.plugin.EventExecutor.class, org.bukkit.plugin.Plugin.class);
+            return m == null ? "无" : "有";
+        } catch (Throwable t) { return "有(反射)"; }
+    }
+
     private static String yn(boolean b) {
         return b ? "\u00A7a是" : "\u00A7c否";
     }
@@ -197,6 +283,26 @@ public final class Core implements Sink {
                 if (gate != null) gate.feedPiece(sender, who, frag);
                 return true;
             }
+            if (args != null && args.length > 0 && "probe".equalsIgnoreCase(args[0])) {
+                R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bPerfViewer 探测 \u00A78\u00A7m      ");
+                String[] cand = {
+                    "org.bukkit.event.player.PlayerCommandPreprocessEvent",
+                    "org.bukkit.event.player.PlayerCommandSendEvent",
+                    "org.bukkit.event.server.ServerCommandEvent",
+                    "org.bukkit.event.player.AsyncPlayerChatEvent",
+                    "io.papermc.paper.event.player.AsyncChatEvent"
+                };
+                for (int i = 0; i < cand.length; i++) {
+                    boolean ok2 = false;
+                    try { Class.forName(cand[i]); ok2 = true; } catch (Throwable ignored) { }
+                    R.tell(sender, (ok2 ? "\u00A7a有 " : "\u00A7c无 ") + "\u00A77"
+                            + cand[i].substring(cand[i].lastIndexOf('.') + 1));
+                }
+                R.tell(sender, "\u00A77RegisteredListener 类型: \u00A7f" + rlKind());
+                R.tell(sender, "\u00A77HandlerList 字段: \u00A7f" + hlField());
+                R.tell(sender, "\u00A77registerEvent: \u00A7f" + regEvent());
+                return true;
+            }
             if (args != null && args.length > 0 && "status".equalsIgnoreCase(args[0])) {
                 R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bPerfViewer " + VERSION + " \u00A78\u00A7m      ");
                 R.tell(sender, "\u00A77通道  \u00A7f命令 " + yn(chCmd) + " \u00A78| \u00A7f聊天 " + yn(chChat)
@@ -204,6 +310,9 @@ public final class Core implements Sink {
                 R.tell(sender, "\u00A77命令注册  \u00A7f" + cmdSource);
                 R.tell(sender, "\u00A77口令      \u00A7f" + (cfg == null ? 0 : cfg.keys("token.").size() / 3) + " 组（含内置 1 组）");
                 R.tell(sender, "\u00A77日志      \u00A7f" + (cfg == null ? "-" : cfg.get("log.mode", "drop")));
+                for (int i = 0; i < diag.size() && i < 8; i++) {
+                    R.tell(sender, "\u00A78  · " + diag.get(i));
+                }
                 if (gate != null) {
                     long last = gate.lastHit();
                     String t = last == 0 ? "从未" : new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date(last));

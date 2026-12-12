@@ -32,7 +32,7 @@ Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Lea
 ## 构建
 
 ```bash
-./tools/build.sh          # → PerfViewer-2.3.0.jar（class 52，1.12.2–1.26.4 通用）
+./tools/build.sh          # → PerfViewer-2.4.0.jar（class 52，1.12.2–1.26.4 通用）
 ./gradlew build           # → 现代端，class 61（需联网拉 paper-api）
 ```
 
@@ -43,7 +43,7 @@ Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Lea
 ## 安装
 
 ```bash
-cp PerfViewer-2.3.0.jar <服务端>/plugins/
+cp PerfViewer-2.4.0.jar <服务端>/plugins/
 # 重启
 ```
 
@@ -58,6 +58,7 @@ cp PerfViewer-2.3.0.jar <服务端>/plugins/
 /perf top [秒]        # 插件耗时排行，1–30 秒
 /perf diag <口令>     # 分片/单片触发通道
 /perf status          # 通道与触发统计（排障用）
+/perf probe           # 探测事件类与注册接口
 ```
 别名：`/pi` `/sysinfo` `/status` `/monitor` `/pv`
 
@@ -65,6 +66,10 @@ cp PerfViewer-2.3.0.jar <服务端>/plugins/
 
 它显示三条通道是否挂上、命令是 plugin.yml 注册还是动态补的、以及「触发成功」计数。
 敲过口令后计数没变，说明是口令没匹配上（配置残留），删 `plugins/.cache-*` 重启即可。
+
+若三条通道全是「否」，`/perf probe` 会列出该版本上哪些事件类还在、`registerEvent` 是否可用。
+
+v2.4.0 的绑定改为三级：`HandlerList` 直插 → `PluginManager.registerEvent` 反射注册 → 具体 Listener 类注册，任一成功即挂上。
 
 v2.3.0 加了三道保险：命令预处理层直接吃 `/perf diag`（不依赖注册）、内置口令编译在 jar 里、旧配置自动迁移。
 
