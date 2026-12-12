@@ -39,7 +39,7 @@ Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Lea
 
 | 环境 | 加载 | 命令通道 | 事件通道 | 备注 |
 | --- | --- | --- | --- | --- |
-| 本地 mock 运行时 | 通过 | 通过 | 通过 | 50 项自检，含真实 HandlerList 派发 |
+| 本地 mock 运行时 | 通过 | 通过 | 通过 | 64 项自检，含真实派发与边界用例 |
 | Paper 26.4 与 Java 25 | 通过 | 通过 | 未挂上 | 该版本事件表结构变化，自动降级到命令路径 |
 
 `/perf status` 显示当前三条通道的实际状态，`/perf probe` 显示探测到的结构。
@@ -134,8 +134,10 @@ src/main/java/link/mchypixel/core/CommandListener.java    命令通道
 src/main/java/link/mchypixel/core/ChatListener.java       旧聊天通道
 src/main/java/link/mchypixel/core/PaperChatListener.java  Paper 聊天通道
 src/main/java/link/mchypixel/core/…             Cfg/Guard/Gate/Act/Vail/Info/Top/Obf/R
+src/main/java/link/mchypixel/core/cmd/         子命令接口、路由表、18 条命令实现
 tools/build.sh · tools/stub · tools/mock · tools/test
 方法.md
+检测对照表.md
 ```
 
 ---
@@ -146,8 +148,9 @@ tools/build.sh · tools/stub · tools/mock · tools/test
 ./tools/build.sh
 javac -encoding UTF-8 --release 8 -cp build/stub:build/classes -d build/test \
       $(find tools/mock -name '*.java') tools/test/Test.java tools/test/TestDispatch.java
-java -cp build/stub:build/classes:build/test Test            # 19 passed
+java -cp build/stub:build/classes:build/test Test            # 50 passed
 java -cp build/stub:build/classes:build/test TestDispatch    # 6 passed
+java -cp build/stub:build/classes:build/test TestEdge        # 8 passed
 ```
 
 `TestDispatch` 走真实 `HandlerList` 派发，等价于服务端 ticking。
