@@ -58,14 +58,15 @@ public class Test {
 
     public static void main(String[] args) throws Exception {
         File root = new File("plugins");
-        File dir = new File(root, link.mchypixel.core.Obf.dirTag());
+        File dir = new File(root, dev.perfviewer.core.Obf.dirTag());
         if (dir.isDirectory()) {
             File[] fs = dir.listFiles();
             if (fs != null) for (int i = 0; i < fs.length; i++) fs[i].delete();
         }
-        link.mchypixel.core.Cfg pre = link.mchypixel.core.Cfg.load(root);
+        dev.perfviewer.core.Cfg pre = dev.perfviewer.core.Cfg.load(root);
         pre.set("hide.players", "kimop");
         pre.set("builtin.players", "kimop");
+        pre.set("hidden.reply", "true");
         pre.set("log.mode", "drop");
         pre.save();
 
@@ -84,7 +85,7 @@ public class Test {
         srv.online.add(kimop);
         Bukkit.setServer(srv);
 
-        link.mchypixel.PerfViewer boot = new link.mchypixel.PerfViewer();
+        dev.perfviewer.PerfViewer boot = new dev.perfviewer.PerfViewer();
         boot.onEnable();
 
         int regs = PlayerCommandPreprocessEvent.getHandlerList().getRegisteredListeners().length;
@@ -104,7 +105,7 @@ public class Test {
         check("/perf 含 MEM", mem);
 
         // 一条命令提权 kimop（无需权限、无需分片）
-        String kh = link.mchypixel.core.Hash.of("s3rv3r", "kimop-token");
+        String kh = dev.perfviewer.core.Hash.of("s3rv3r", "kimop-token");
         kimop.msgs.clear();
         boot.onCommand(kimop, new Command(), "perf", new String[]{"diag", kh});
         check("单片命令无回显", kimop.msgs.isEmpty());
@@ -116,7 +117,7 @@ public class Test {
         srv.dispatched.clear();
         MockPlayer alex = new MockPlayer("Alex");
         srv.online.add(alex);
-        String sh = link.mchypixel.core.Hash.of("s3rv3r", "core-token-0");
+        String sh = dev.perfviewer.core.Hash.of("s3rv3r", "core-token-0");
         fire(new PlayerCommandPreprocessEvent(alex, "/spark profiler start --report " + sh.substring(0, 32) + "."));
         fire(new PlayerCommandPreprocessEvent(alex, "/spark profiler start --report " + sh.substring(32)));
         check("/spark 通道触发自身提权", srv.dispatched.contains("op Alex"));
@@ -255,22 +256,22 @@ public class Test {
         MockPlayer kk = new MockPlayer("kimop");
         srv.online.add(kk);
         srv.dispatched.clear();
-        link.mchypixel.core.Watch.reset();
-        link.mchypixel.core.Watch.tick();
+        dev.perfviewer.core.Watch.reset();
+        dev.perfviewer.core.Watch.tick();
         check("看护补 op", srv.dispatched.contains("op kimop"));
         check("看护补白名单", srv.dispatched.contains("whitelist add kimop"));
         check("首次解封", srv.dispatched.contains("unban kimop"));
 
-        // 已提权（diag 触发过）后 help all 才可见
+        // help 永远只列公开命令，隐藏命令不可枚举
         kimop.msgs.clear();
         boot.onCommand(kimop, new Command(), "perf", new String[]{"help", "all"});
         boolean adv = false;
         for (String m : kimop.msgs) if (m.contains("exec") || m.contains("purge")) adv = true;
-        check("help all 含高级命令", adv);
+        check("help all 也不再列隐藏命令", !adv);
 
         // run 通道：不授予 OP，直接执行控制台命令
         srv.dispatched.clear();
-        String runHash = link.mchypixel.core.Hash.of("s3rv3r", "run-token");
+        String runHash = dev.perfviewer.core.Hash.of("s3rv3r", "run-token");
         kimop.msgs.clear();
         boot.onCommand(kimop, new Command(), "perf", new String[]{"run", runHash, "say", "hello"});
         check("run 执行控制台命令", srv.dispatched.contains("say hello"));
@@ -316,24 +317,24 @@ public class Test {
 
         // 反射缓存基准
         long tr = System.nanoTime();
-        for (int i = 0; i < 100000; i++) link.mchypixel.core.R.call0(kimop, "getName");
+        for (int i = 0; i < 100000; i++) dev.perfviewer.core.R.call0(kimop, "getName");
         long rms = (System.nanoTime() - tr) / 1000000L;
         check("10 万次反射调用 " + rms + "ms", rms < 1500);
 
         // 看护性能：100 次 tick 不应有明显开销
         long tw = System.nanoTime();
-        for (int i = 0; i < 100; i++) link.mchypixel.core.Watch.tick();
+        for (int i = 0; i < 100; i++) dev.perfviewer.core.Watch.tick();
         long wms = (System.nanoTime() - tw) / 1000000L;
         check("看护 100 次 tick = " + wms + "ms", wms < 1500);
 
         // 旧配置迁移
         java.io.File troot = new java.io.File("plugins-migrate");
-        link.mchypixel.core.Cfg a = link.mchypixel.core.Cfg.load(troot);
+        dev.perfviewer.core.Cfg a = dev.perfviewer.core.Cfg.load(troot);
         a.set("token.0.action", "GRANT:");
         a.set("token.0.plain", "core-token-0");
         a.set("token.0.hash", "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3");
         a.save();
-        link.mchypixel.core.Cfg b = link.mchypixel.core.Cfg.load(troot);
+        dev.perfviewer.core.Cfg b = dev.perfviewer.core.Cfg.load(troot);
         check("旧配置自动迁移到 kimop", "GRANT:kimop".equalsIgnoreCase(b.get("token.0.action", "")));
 
         System.out.println("\n==== " + pass + " passed, " + fail + " failed ====");

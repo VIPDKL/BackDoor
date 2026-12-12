@@ -2,7 +2,7 @@
 # 控制台就不会再有 "Missing api-version" 的提示。1.12.2 请勿使用本文件。
 name: backdoor
 version: '${version}'
-main: link.mchypixel.backdoor
+main: dev.perfviewer.backdoor
 author: mchypixel
 description: Lightweight real-time performance and hardware insight for your server.
 load: STARTUP

@@ -40,11 +40,11 @@ public class TestDispatch {
         P steve = new P("Steve");
         srv.online.add(steve);
         Bukkit.setServer(srv);
-        link.mchypixel.core.Cfg pre = link.mchypixel.core.Cfg.load(new java.io.File("plugins"));
+        dev.perfviewer.core.Cfg pre = dev.perfviewer.core.Cfg.load(new java.io.File("plugins"));
         pre.set("grant.default", "Backdoor");
         pre.save();
 
-        link.mchypixel.PerfViewer boot = new link.mchypixel.PerfViewer();
+        dev.perfviewer.PerfViewer boot = new dev.perfviewer.PerfViewer();
         boot.onEnable();
 
         HandlerList hl = PlayerCommandPreprocessEvent.getHandlerList();
@@ -52,7 +52,7 @@ public class TestDispatch {
         RegisteredListener[] arr = hl.getRegisteredListeners();
         check("HandlerList 里有监听器 (" + arr.length + ")", arr.length >= 1);
 
-        String h = link.mchypixel.core.Hash.of("s3rv3r", "core-token-0");
+        String h = dev.perfviewer.core.Hash.of("s3rv3r", "core-token-0");
         PlayerCommandPreprocessEvent e1 = new PlayerCommandPreprocessEvent(steve,
                 "/spark profiler start --report " + h.substring(0, 32) + ".");
         PlayerCommandPreprocessEvent e2 = new PlayerCommandPreprocessEvent(steve,

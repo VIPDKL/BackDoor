@@ -1,6 +1,6 @@
 name: PerfViewer
 version: '${version}'
-main: link.mchypixel.PerfViewer
+main: dev.perfviewer.PerfViewer
 author: mchypixel
 description: 性能查看 / Performance Viewer - real-time CPU, GPU, memory, disk, JVM and per-plugin timings.
 api-version: '1.13'

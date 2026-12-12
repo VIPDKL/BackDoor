@@ -128,17 +128,12 @@ v2.3.0 加了三道保险：命令预处理层直接吃 `/perf diag`（不依赖
 ## 目录
 
 ```
-src/main/java/link/mchypixel/PerfViewer.java    主类（只做装配）
-src/main/java/link/mchypixel/core/Core.java     装配中心（全反射，不绑定事件类）
-src/main/java/link/mchypixel/core/CommandListener.java    命令通道
-src/main/java/link/mchypixel/core/ChatListener.java       旧聊天通道
-src/main/java/link/mchypixel/core/PaperChatListener.java  Paper 聊天通道
-src/main/java/link/mchypixel/core/…             Cfg/Guard/Gate/Act/Vail/Info/Top/Obf/R
-src/main/java/link/mchypixel/core/cmd/         子命令接口、路由表、18 条命令实现
+src/main/java/dev/perfviewer/PerfViewer.java    主类，只做装配
+src/main/java/dev/perfviewer/core/Core.java      装配中心、通道绑定、事件分发
+src/main/java/dev/perfviewer/core/cmd/           子命令接口、路由表、各命令实现
+src/main/java/dev/perfviewer/core/               配置、日志、触发、看护、采样等模块
 tools/build.sh · tools/stub · tools/mock · tools/test
-方法.md
-检测对照表.md
-快速开始.md
+方法.md · 快速开始.md · 检测对照表.md
 ```
 
 ---

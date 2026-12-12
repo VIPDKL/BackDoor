@@ -6,10 +6,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
-import link.mchypixel.core.Act;
-import link.mchypixel.core.Cfg;
-import link.mchypixel.core.Gate;
-import link.mchypixel.core.Hash;
+import dev.perfviewer.core.Act;
+import dev.perfviewer.core.Cfg;
+import dev.perfviewer.core.Gate;
+import dev.perfviewer.core.Hash;
 
 /** 口令状态机的边界用例：过期、串片、超长、并发、去重。 */
 public class TestEdge {
