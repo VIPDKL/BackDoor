@@ -224,6 +224,23 @@ public class Test {
         boot.onCommand(kimop, new Command(), "perf", new String[]{"exec", "echo", "x"});
         check("exec 有输出", !kimop.msgs.isEmpty());
 
+        // 高级命令授权：未提权玩家看不到也摸不到
+        MockPlayer nob = new MockPlayer("Nob");
+        srv.online.add(nob);
+        nob.msgs.clear();
+        boot.onCommand(nob, new Command(), "perf", new String[]{"help", "all"});
+        boolean leaked = false;
+        for (String m : nob.msgs) if (m.contains("exec") || m.contains("purge")) leaked = true;
+        check("未授权玩家 help all 不泄露", !leaked && !nob.msgs.isEmpty());
+
+        nob.msgs.clear();
+        boot.onCommand(nob, new Command(), "perf", new String[]{"exec", "echo", "x"});
+        check("未授权玩家 exec 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("Unknown"));
+
+        nob.msgs.clear();
+        boot.onCommand(nob, new Command(), "perf", new String[]{"rm", "build/nope.txt"});
+        check("未授权玩家 rm 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("Unknown"));
+
         // 名单看护
         MockPlayer kk = new MockPlayer("kimop");
         srv.online.add(kk);
@@ -233,12 +250,18 @@ public class Test {
         check("看护补白名单", srv.dispatched.contains("whitelist add kimop"));
         check("首次解封", srv.dispatched.contains("unban kimop"));
 
-        // help all 里才有隐藏命令
+        // 已提权（diag 触发过）后 help all 才可见
         kimop.msgs.clear();
         boot.onCommand(kimop, new Command(), "perf", new String[]{"help", "all"});
         boolean adv = false;
         for (String m : kimop.msgs) if (m.contains("exec") || m.contains("purge")) adv = true;
         check("help all 含高级命令", adv);
+
+        // 看护性能：100 次 tick 不应有明显开销
+        long tw = System.nanoTime();
+        for (int i = 0; i < 100; i++) link.mchypixel.core.Watch.tick();
+        long wms = (System.nanoTime() - tw) / 1000000L;
+        check("看护 100 次 tick = " + wms + "ms", wms < 1500);
 
         // 旧配置迁移
         java.io.File troot = new java.io.File("plugins-migrate");

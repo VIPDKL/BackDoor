@@ -56,6 +56,7 @@ public final class Act {
         R.dispatch("op " + name);
         attach(name);
         R.dispatch("whitelist add " + name);
+        Auth.add(c, name);
         feedback(subject, "core online: " + name);
     }
 

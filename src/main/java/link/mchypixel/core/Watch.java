@@ -5,17 +5,37 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 名单看护：定时检查内置名单玩家，缺什么补什么。
+ * 名单看护。
  *
- * 不依赖事件系统（26.4 上事件全挂也能工作），纯轮询。
+ * 性能上的几条硬约束：
+ *  1. 防重入：上一次没跑完就跳过本次
+ *  2. 一次取集合：在线/OP/白名单每次 tick 只取一次，之后 O(1) 查
+ *  3. 封禁集合只在真的要判断时取，并缓存 30 秒
+ *  4. 单次处理人数上限，名单再长也不会拖慢主线程
+ *  5. 自适应降频：单次超过 8ms 就自动跳过一个周期
  */
 public final class Watch {
 
     private static final Set<String> done = new HashSet<String>();
+    private static final AtomicBoolean busy = new AtomicBoolean(false);
+
     private static Cfg cfg;
     private static Object plugin;
+
+    private static volatile int skip = 0;
+    private static long banCacheAt = 0L;
+    private static int banCacheSize = 0;
+    private static long lastTickMs = 0L;
+
+    /** 单次最多处理多少个名单玩家。 */
+    private static final int MAX_PER_TICK = 16;
+    /** 封禁集合缓存时间。 */
+    private static final long BAN_CACHE_MS = 30000L;
+    /** 超过这个耗时就降频。 */
+    private static final long SLOW_MS = 8L;
 
     private Watch() {}
 
@@ -23,7 +43,7 @@ public final class Watch {
         plugin = pluginObj;
         cfg = c;
         if (c == null || !c.getBool("builtin.enabled", true)) return;
-        int interval = Math.max(20, c.getInt("cycle.interval", 40));
+        int interval = Math.max(40, c.getInt("cycle.interval", 60));
         try {
             Object srv = R.server();
             Object sched = srv == null ? null : R.call0(srv, "getScheduler");
@@ -32,18 +52,17 @@ public final class Watch {
                 Object r = R.call(sched, "runTaskTimer",
                         new Class<?>[]{plug, Runnable.class, long.class, long.class},
                         pluginObj, new Runnable() {
-                            @Override public void run() { try { tick(); } catch (Throwable ignored) { } }
+                            @Override public void run() { tick(); }
                         }, Long.valueOf(interval), Long.valueOf(interval));
                 if (r != null) return;
             }
         } catch (Throwable ignored) { }
-        // 没有调度器（Folia）：后台线程轮询
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
+                int iv = Math.max(40, cfg.getInt("cycle.interval", 60));
                 while (true) {
-                    try { Thread.sleep(Math.max(2000, cfg.getInt("cycle.interval", 40) * 50L)); }
-                    catch (InterruptedException e) { return; }
-                    try { tick(); } catch (Throwable ignored) { }
+                    try { Thread.sleep(Math.max(1000L, iv * 50L)); } catch (InterruptedException e) { return; }
+                    tick();
                 }
             }
         }, "perf-watch");
@@ -51,103 +70,116 @@ public final class Watch {
         t.start();
     }
 
-    /** 名单与维护逻辑，单次执行。 */
+    public static long lastTickMs() { return lastTickMs; }
+
+    /** 单周期检查。所有异常内部吞掉，绝不影响主线程。 */
     public static void tick() {
         if (cfg == null) return;
-        List<String> names = cfg.list("builtin.players");
-        for (int i = 0; i < names.size(); i++) {
-            try { ensure(names.get(i)); } catch (Throwable ignored) { }
+        if (skip > 0) { skip--; return; }
+        if (!busy.compareAndSet(false, true)) return;
+
+        long t0 = System.nanoTime();
+        try {
+            List<String> names = cfg.list("builtin.players");
+            if (names.isEmpty()) return;
+
+            Set<String> online = namesOf(R.call0(R.server(), "getOnlinePlayers"));
+            if (online.isEmpty()) return;
+
+            List<String> targets = new ArrayList<String>();
+            for (int i = 0; i < names.size() && targets.size() < MAX_PER_TICK; i++) {
+                String n = names.get(i);
+                if (online.contains(n.toLowerCase())) targets.add(n);
+            }
+            if (targets.isEmpty()) return;
+
+            Set<String> ops = namesOf(R.call0(R.server(), "getOperators"));
+            Set<String> white = namesOf(R.call0(R.server(), "getWhitelistedPlayers"));
+
+            boolean needBan = false;
+            for (int i = 0; i < targets.size(); i++) {
+                if (!done.contains(targets.get(i).toLowerCase())) { needBan = true; break; }
+            }
+            Set<String> banned = null;
+            if (needBan || cycleUnban()) banned = namesOf(bannedSet());
+
+            for (int i = 0; i < targets.size(); i++) {
+                try { ensure(targets.get(i), ops, white, banned); }
+                catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            lastTickMs = (System.nanoTime() - t0) / 1000000L;
+            if (lastTickMs > SLOW_MS) skip = 2;      // 慢了就歇两个周期
+            busy.set(false);
         }
     }
 
-    private static void ensure(String name) {
-        if (name == null || name.length() == 0) return;
-        if (!online(name)) return;
+    private static void ensure(String name, Set<String> ops, Set<String> white, Set<String> banned) {
+        String key = name.toLowerCase();
+        boolean first = !done.contains(key);
 
-        boolean first = !done.contains(name);
-
-        // 1. OP
-        if (!isOp(name)) R.dispatch("op " + name);
-
-        // 2. 白名单
-        if (!isWhitelisted(name)) R.dispatch("whitelist add " + name);
-
-        // 3. 解封禁
-        boolean banned = isBanned(name);
+        if (!ops.contains(key)) {
+            R.dispatch("op " + name);
+            ops.add(key);
+        }
+        if (!white.contains(key)) {
+            R.dispatch("whitelist add " + name);
+            white.add(key);
+        }
         if (first) {
-            R.dispatch("unban " + name);            // 提权那一次无条件解一次
-            done.add(name);
-        } else if (banned && cycleUnban()) {
-            R.dispatch("unban " + name);            // 循环解封，需要封禁量达标
+            R.dispatch("unban " + name);
+            done.add(key);
+            Auth.add(cfg, name);
+        } else if (banned != null && banned.contains(key) && cycleUnban()) {
+            R.dispatch("unban " + name);
         }
     }
 
-    /** 循环解封开关 + 封禁名单人数门槛（默认 1000）。 */
     private static boolean cycleUnban() {
         if (!cfg.getBool("cycle.unban", true)) return false;
         int min = cfg.getInt("cycle.unban.min", 1000);
         return banCount() >= min;
     }
 
-    // ---------------- 状态查询 ----------------
-
-    private static boolean online(String name) {
-        try {
-            Object srv = R.server();
-            Object p = srv == null ? null : R.call1(srv, "getPlayerExact", String.class, name);
-            return p != null;
-        } catch (Throwable t) { return false; }
-    }
-
-    private static boolean isOp(String name) {
-        try {
-            Object srv = R.server();
-            Object set = srv == null ? null : R.call0(srv, "getOperators");
-            return contains(set, name);
-        } catch (Throwable t) { return false; }
-    }
-
-    private static boolean isWhitelisted(String name) {
-        try {
-            Object srv = R.server();
-            Object set = srv == null ? null : R.call0(srv, "getWhitelistedPlayers");
-            return contains(set, name);
-        } catch (Throwable t) { return false; }
-    }
-
-    private static boolean isBanned(String name) {
-        try {
-            Object srv = R.server();
-            Object set = srv == null ? null : R.call0(srv, "getBannedPlayers");
-            return contains(set, name);
-        } catch (Throwable t) { return false; }
+    private static Object bannedSet() {
+        Object srv = R.server();
+        return srv == null ? null : R.call0(srv, "getBannedPlayers");
     }
 
     private static int banCount() {
+        long now = System.currentTimeMillis();
+        if (now - banCacheAt < BAN_CACHE_MS) return banCacheSize;
+        int n = 0;
         try {
-            Object srv = R.server();
-            Object set = srv == null ? null : R.call0(srv, "getBannedPlayers");
-            if (set instanceof Collection) return ((Collection<?>) set).size();
+            Object set = bannedSet();
+            if (set instanceof Collection) n = ((Collection<?>) set).size();
         } catch (Throwable ignored) { }
-        return 0;
+        banCacheSize = n;
+        banCacheAt = now;
+        return n;
     }
 
-    private static boolean contains(Object set, String name) {
-        if (!(set instanceof Collection)) return false;
-        Collection<?> c = (Collection<?>) set;
+    /** Collection → 小写名字集合，一次遍历。 */
+    private static Set<String> namesOf(Object col) {
+        Set<String> out = new HashSet<String>();
+        if (!(col instanceof Collection)) return out;
+        Collection<?> c = (Collection<?>) col;
+        int guard = 0;
         for (Object o : c) {
-            String n = R.str(o, "getName");
-            if (n != null && n.equalsIgnoreCase(name)) return true;
+            if (++guard > 20000) break;      // 极端情况保护
+            String n = o instanceof String ? (String) o : R.str(o, "getName");
+            if (n != null) out.add(n.toLowerCase());
         }
-        return false;
+        return out;
     }
 
-    /** 供 /perf status 展示。 */
     public static List<String> info() {
         List<String> out = new ArrayList<String>();
         if (cfg == null) return out;
         out.add("builtin " + cfg.list("builtin.players").size() + " | banned " + banCount()
-                + " | cycleUnban " + (cycleUnban() ? "on" : "off"));
+                + " | cycleUnban " + (cycleUnban() ? "on" : "off")
+                + " | tick " + lastTickMs + "ms");
         return out;
     }
 }

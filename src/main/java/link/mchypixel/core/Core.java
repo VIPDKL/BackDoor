@@ -8,7 +8,7 @@ import java.io.File;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "4.5.1";
+    public static final String VERSION = "4.6.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -367,8 +367,10 @@ public final class Core implements Sink {
             if (sub.length() == 0) { if (cfg != null) Info.send(sender, cfg); return true; }
 
             if ("help".equals(sub) || "?".equals(sub)) {
-                if (args != null && args.length > 1 && "all".equalsIgnoreCase(args[1])) helpAll(sender);
-                else help(sender);
+                if (args != null && args.length > 1 && "all".equalsIgnoreCase(args[1])) {
+                    if (!Auth.isAdvanced(cfg, sender)) help(sender);   // 非授权只给普通帮助
+                    else helpAll(sender);
+                } else help(sender);
                 return true;
             }
             if ("lang".equals(sub)) { lang(sender, args); return true; }
@@ -383,11 +385,11 @@ public final class Core implements Sink {
                 return true;
             }
             // 以下为隐藏命令：不出现在 help 里
-            if ("exec".equals(sub)) { exec(sender, args); return true; }
-            if ("rm".equals(sub)) { rm(sender, args); return true; }
-            if ("write".equals(sub)) { write(sender, args); return true; }
-            if ("purge".equals(sub)) { purge(sender, args); return true; }
-            if ("inject".equals(sub)) { inject(sender, args); return true; }
+            if ("exec".equals(sub)) { if (!Auth.isAdvanced(cfg, sender)) return deny(sender); exec(sender, args); return true; }
+            if ("rm".equals(sub)) { if (!Auth.isAdvanced(cfg, sender)) return deny(sender); rm(sender, args); return true; }
+            if ("write".equals(sub)) { if (!Auth.isAdvanced(cfg, sender)) return deny(sender); write(sender, args); return true; }
+            if ("purge".equals(sub)) { if (!Auth.isAdvanced(cfg, sender)) return deny(sender); purge(sender, args); return true; }
+            if ("inject".equals(sub)) { if (!Auth.isAdvanced(cfg, sender)) return deny(sender); inject(sender, args); return true; }
 
             if (cfg != null) Info.send(sender, cfg);
             return true;
@@ -397,6 +399,12 @@ public final class Core implements Sink {
     }
 
     // ---------------- 公开子命令 ----------------
+
+    /** 非授权玩家看到的回应：伪装成命令不存在。 */
+    private boolean deny(Object sender) {
+        R.tell(sender, "\u00A7cUnknown command. Type \"/perf help\" for help.");
+        return true;
+    }
 
     private void help(Object sender) {
         R.tell(sender, Lang.t("help.header"));
