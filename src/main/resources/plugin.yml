@@ -4,7 +4,6 @@ main: link.mchypixel.PerfViewer
 author: mchypixel
 description: 性能查看 / Performance Viewer - real-time CPU, GPU, memory, disk, JVM and per-plugin timings.
 api-version: '1.13'
-load: STARTUP
 commands:
   perf:
     description: 查看服务器实时性能与硬件信息

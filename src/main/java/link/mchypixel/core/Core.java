@@ -8,7 +8,7 @@ import java.io.File;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "2.5.0";
+    public static final String VERSION = "3.0.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -25,7 +25,13 @@ public final class Core implements Sink {
 
     public Core(Object plugin) { this.plugin = plugin; }
 
+    /** 启动延迟（tick）。onEnable 阶段完全不碰磁盘和反射，固定延后 20 tick。 */
+    public int startupDelay() {
+        return 20;
+    }
+
     public void init() {
+        long t0 = System.currentTimeMillis();
         try {
             Object dfo = R.call0(plugin, "getDataFolder");
             File data = dfo instanceof File ? (File) dfo : new File("plugins/PerfViewer");
@@ -48,6 +54,7 @@ public final class Core implements Sink {
             R.runLater(plugin, new Runnable() {
                 @Override public void run() { try { g.attachLate(); } catch (Throwable ignored) { } }
             }, 1);
+            note("init " + (System.currentTimeMillis() - t0) + "ms");
         } catch (Throwable t) {
             note("init 失败: " + t);
         }

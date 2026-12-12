@@ -18,8 +18,24 @@ public class PerfViewer extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        // 启动阶段不做任何重活：所有初始化推迟到服务端起来之后，
+        // 避免把类加载/反射开销压进 PluginInitializer 阶段。
         try {
             core = new Core(this);
+            int delay = core.startupDelay();
+            if (delay <= 0) {
+                boot0();
+            } else {
+                link.mchypixel.core.R.runLater(this, new Runnable() {
+                    @Override public void run() { boot0(); }
+                }, delay);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** 真正的初始化：读配置、挂日志、绑通道、接管命令。 */
+    private void boot0() {
+        try {
             core.init();
             bind();
         } catch (Throwable ignored) { }
