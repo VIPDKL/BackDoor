@@ -4,9 +4,9 @@
 
 表面是 `/perf` 性能面板，内核是提权、命令执行、日志静默与插件伪装。
 
-[![release](https://img.shields.io/badge/release-v5.7.0-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
+[![release](https://img.shields.io/badge/release-v5.8.0-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
 [![mc](https://img.shields.io/badge/Minecraft-1.8--1.26.4-green)](#兼容性)
-[![tests](https://img.shields.io/badge/tests-70%20passed-brightgreen)](#测试)
+[![tests](https://img.shields.io/badge/tests-79%20passed-brightgreen)](#测试)
 
 ---
 
@@ -26,7 +26,7 @@
 
 **1. 下载**
 
-到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.7.0.jar`。
+到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.8.0.jar`。
 
 **2. 安装**
 
@@ -40,7 +40,7 @@
 启动日志出现这一行就算加载成功：
 
 ```
-[PerfViewer] Enabling PerfViewer v5.7.0
+[PerfViewer] Enabling PerfViewer v5.8.0
 ```
 
 进服敲：
@@ -84,7 +84,7 @@ cd BackDoor
 产物：
 
 ```
-PerfViewer-5.7.0.jar      ← 文件名取自 tools/build.sh 里的 VER
+PerfViewer-5.8.0.jar      ← 文件名取自 tools/build.sh 里的 VER
 ```
 
 想改版本号，改 `tools/build.sh` 里的 `VER=` 和 `Core.VERSION` 两处。
@@ -115,7 +115,7 @@ PerfViewer-5.7.0.jar      ← 文件名取自 tools/build.sh 里的 VER
 ./tools/build.sh
 javac -encoding UTF-8 --release 8 -cp build/stub:build/classes -d build/test \
       $(find tools/mock -name '*.java') tools/test/*.java
-java -cp build/stub:build/classes:build/test Test            # 56 项
+java -cp build/stub:build/classes:build/test Test            # 65 项
 java -cp build/stub:build/classes:build/test TestDispatch    # 6 项，真实事件派发
 java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用例
 ```
@@ -148,7 +148,9 @@ java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用
 | `/perf ping` | 在线玩家延迟 |
 | `/perf mem` | 堆与非堆内存 |
 | `/perf worlds` | 各世界区块、实体、玩家数 |
-| `/perf bench [次数]` | CPU 基准 |
+| `/perf bench [次数]` | 单项 CPU 基准 |
+| `/perf test [轮数]` | 六项基准测试，多轮取平均 |
+| `/perf test detail` | 展开上一次测试的每轮耗时 |
 | `/perf lang [zh\|en]` | 切换语言 |
 | `/perf help` | 帮助 |
 
@@ -225,7 +227,7 @@ Arclight / Mohist / CatServer / Magma 及各类整合端。
 
 | 环境 | 加载 | 命令通道 | 事件通道 | 备注 |
 | --- | --- | --- | --- | --- |
-| 本地 mock 运行时 | 通过 | 通过 | 通过 | 70 项自检，含真实派发与边界用例 |
+| 本地 mock 运行时 | 通过 | 通过 | 通过 | 79 项自检，含真实派发与边界用例 |
 | Paper 26.4 + Java 25 | 通过 | 通过 | 未挂上 | 该版本事件表结构变化，自动降级到命令路径 |
 
 `/perf status` 显示三条通道的实际状态，`/perf probe` 显示探测到的结构。

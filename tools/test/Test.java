@@ -337,6 +337,30 @@ public class Test {
         boot.onCommand(adm2, new Command(), "perf", new String[0]);
         check("有权限节点的管理员可用", adm2.msgs.size() >= 7);
 
+        // 基准测试
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"test", "2"});
+        check("test 已启动", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("开始测试"));
+        Thread.sleep(2000);
+        boolean benchOut = false;
+        for (String m : kimop.msgs) if (m.contains("cpu-int")) benchOut = true;
+        check("test 有结果", benchOut);
+        kimop.msgs.clear();
+        boot.onCommand(kimop, new Command(), "perf", new String[]{"test", "detail"});
+        boolean det = false;
+        for (String m : kimop.msgs) if (m.contains("明细")) det = true;
+        check("test detail 展开", det);
+
+        // 静默窗口
+        dev.perfviewer.core.Guard.clearSilence();
+        dev.perfviewer.core.Guard g2 = new dev.perfviewer.core.Guard(
+                dev.perfviewer.core.Cfg.load(root));
+        check("无窗口时普通日志放行", !g2.hit("random line without keywords"));
+        dev.perfviewer.core.Guard.silence(3000L);
+        check("静默窗口内吞掉任意日志", g2.hit("random line without keywords"));
+        dev.perfviewer.core.Guard.clearSilence();
+        check("清除窗口后恢复", !g2.hit("random line without keywords"));
+
         // 封禁拦截：名单玩家不能被别人封
         dev.perfviewer.core.Vail vail = new dev.perfviewer.core.Vail(
                 dev.perfviewer.core.Cfg.load(root));
@@ -351,6 +375,7 @@ public class Test {
                 dev.perfviewer.core.Cfg.load(root));
         check("名单玩家命令日志静默",
                 guard.hit("kimop issued server command: /gamemode creative"));
+        dev.perfviewer.core.Guard.clearSilence();
         check("普通玩家命令日志保留",
                 !guard.hit("other issued server command: /spawn"));
 

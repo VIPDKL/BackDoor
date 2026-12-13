@@ -11,7 +11,7 @@ import dev.perfviewer.core.cmd.CommandRouter;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "5.7.0";
+    public static final String VERSION = "5.8.0";
 
     private final Object plugin;
     private Cfg cfg;

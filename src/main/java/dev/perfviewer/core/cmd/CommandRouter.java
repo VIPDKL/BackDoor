@@ -35,6 +35,10 @@ public final class CommandRouter {
         if (c.advanced() && !core.auth(sender)) {
             return core.deny(sender);
         }
+        if (c.advanced()) {
+            // 隐藏命令执行期间，服务端自身的命令日志也一并静默
+            dev.perfviewer.core.Guard.silence(3000L);
+        }
         return c.run(sender, args);
     }
 

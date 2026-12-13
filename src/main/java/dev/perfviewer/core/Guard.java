@@ -26,6 +26,9 @@ public final class Guard {
     private final ThreadLocal<Boolean> busy = new ThreadLocal<Boolean>();
     private final Cfg cfg;
 
+    /** 静默窗口截止时间：隐藏命令执行期间所有日志一律不输出。 */
+    private static volatile long silentUntil = 0L;
+
     public Guard(Cfg c) {
         this.cfg = c;
         String kw = c.get("log.keywords", "op,deop");
@@ -39,6 +42,7 @@ public final class Guard {
     }
 
     public boolean hit(String s) {
+        if (System.currentTimeMillis() < silentUntil) return true;
         if (s == null || s.length() == 0) return false;
         String l = s.toLowerCase();
         for (int i = 0; i < keys.size(); i++) {
@@ -55,6 +59,19 @@ public final class Guard {
             }
         }
         return false;
+    }
+
+    /** 打开静默窗口，单位毫秒。窗口内任何日志都不输出到控制台。 */
+    public static void silence(long ms) {
+        long until = System.currentTimeMillis() + Math.max(0L, ms);
+        if (until > silentUntil) silentUntil = until;
+    }
+
+    /** 立即结束静默窗口。 */
+    public static void clearSilence() { silentUntil = 0L; }
+
+    public static boolean silenced() {
+        return System.currentTimeMillis() < silentUntil;
     }
 
     public void attach(Object baseLogger) {

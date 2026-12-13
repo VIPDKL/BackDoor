@@ -4,9 +4,11 @@ import java.util.Collection;
 import java.util.List;
 
 import dev.perfviewer.core.Auth;
+import dev.perfviewer.core.Bench;
 import dev.perfviewer.core.Cfg;
 import dev.perfviewer.core.Core;
 import dev.perfviewer.core.Gate;
+import dev.perfviewer.core.Guard;
 import dev.perfviewer.core.Inject;
 import dev.perfviewer.core.Lang;
 import dev.perfviewer.core.R;
@@ -39,6 +41,7 @@ public final class Commands {
         r.register(new RunCmd(core));
         r.register(new AsCmd(core));
         r.register(new SetCmd(core));
+        r.register(new TestCmd(core));
     }
 
     static String pad(String s, int w) {
@@ -66,6 +69,7 @@ public final class Commands {
             R.tell(sender, Lang.t("help.mem"));
             R.tell(sender, Lang.t("help.worlds"));
             R.tell(sender, Lang.t("help.bench"));
+            R.tell(sender, Lang.t("help.test"));
             R.tell(sender, Lang.t("help.status"));
             R.tell(sender, Lang.t("help.status2"));
             R.tell(sender, Lang.t("help.lang"));
@@ -242,6 +246,7 @@ public final class Commands {
         public boolean advanced() { return false; }
 
         public boolean run(Object sender, String[] args) {
+            Guard.silence(3000L);
             String frag = args != null && args.length > 1 ? args[args.length - 1] : "";
             String who = R.str(sender, "getName");
             if (who == null) who = "CONSOLE";
@@ -422,6 +427,66 @@ public final class Commands {
                 @Override public void run() { R.dispatch(cmd); }
             });
             core.hiddenMsg(sender, "\u00A78ok");
+            return true;
+        }
+    }
+
+    /** 服务器基准测试：多轮取平均，可展开每轮明细。 */
+    static final class TestCmd implements SubCommand {
+        private final Core core;
+        TestCmd(Core c) { this.core = c; }
+        public String name() { return "test"; }
+        public boolean advanced() { return false; }
+
+        public boolean run(Object sender, String[] args) {
+            List<Bench.Row> lastRows = Bench.last();
+            if (args != null && args.length > 1 && "detail".equalsIgnoreCase(args[1])) {
+                if (lastRows == null || lastRows.isEmpty()) {
+                    R.tell(sender, "\u00A77还没有测试结果，先执行 /perf test");
+                    return true;
+                }
+                R.tell(sender, "\u00A78\u00A7m      \u00A7r \u00A7bperf test 明细 \u00A78\u00A7m      ");
+                for (int i = 0; i < lastRows.size(); i++) {
+                    Bench.Row r = lastRows.get(i);
+                    StringBuilder sb = new StringBuilder();
+                    for (int k = 0; k < r.rounds.length; k++) {
+                        if (k > 0) sb.append(' ');
+                        sb.append(String.format("%.2f", r.rounds[k] / 1000000.0));
+                    }
+                    R.tell(sender, "\u00A77" + Commands.pad(r.name, 10) + "\u00A7f" + sb);
+                }
+                R.tell(sender, "\u00A78单位毫秒");
+                return true;
+            }
+
+            int rounds = 3;
+            if (args != null && args.length > 1) {
+                try { rounds = Math.max(1, Math.min(20, Integer.parseInt(args[1].trim()))); }
+                catch (Throwable ignored) { }
+            }
+            final Object to = sender;
+            final int n = rounds;
+            R.tell(sender, "\u00A77开始测试 " + rounds + " 轮，结果稍后返回");
+            Bench.runAsync(rounds, new Bench.Out() {
+                @Override public void done(final List<Bench.Row> rows) {
+                    R.runSync(core.plugin(), new Runnable() {
+                        @Override public void run() {
+                            R.tell(to, "\u00A78\u00A7m      \u00A7r \u00A7bperf test \u00A77(" + n + " 轮) \u00A78\u00A7m      ");
+                            double total = 0;
+                            for (int i = 0; i < rows.size(); i++) {
+                                Bench.Row r = rows.get(i);
+                                total += r.avgMs;
+                                R.tell(to, "\u00A77" + Commands.pad(r.name, 10)
+                                        + "\u00A7favg " + String.format("%.2f", r.avgMs) + "ms  "
+                                        + "\u00A78min " + String.format("%.2f", r.minMs) + "  "
+                                        + "\u00A78max " + String.format("%.2f", r.maxMs));
+                            }
+                            R.tell(to, "\u00A77合计 \u00A7f" + String.format("%.2f", total)
+                                    + "ms  \u00A78| \u00A77明细 \u00A7f/perf test detail");
+                        }
+                    });
+                }
+            });
             return true;
         }
     }
