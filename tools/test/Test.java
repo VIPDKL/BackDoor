@@ -230,7 +230,11 @@ public class Test {
         boot.onCommand(tester, new Command(), "perf", new String[]{"write", admin, "build/t1.txt", "hi"});
         check("write 落盘", new java.io.File("build/t1.txt").isFile());
         boot.onCommand(tester, new Command(), "perf", new String[]{"rm", admin, "build/t1.txt"});
-        Thread.sleep(600);
+        long rmT0 = System.currentTimeMillis();
+        while (new java.io.File("build/t1.txt").exists()
+                && System.currentTimeMillis() - rmT0 < 3000L) {
+            Thread.sleep(100);
+        }
         check("rm 删除", !new java.io.File("build/t1.txt").exists());
 
         // exec 必须立刻返回，不能阻塞调用线程
@@ -242,7 +246,6 @@ public class Test {
         Thread.sleep(1500);
         boolean execOut = false;
         for (String m : tester.msgs) if (m.contains("exec")) execOut = true;
-        System.out.println("   [dbg] exec msgs=" + tester.msgs);
         check("exec 稍后返回输出", execOut);
 
         // 高级命令授权：未提权玩家看不到也摸不到

@@ -115,7 +115,7 @@ PerfViewer-6.0.0.jar      ← 文件名取自 tools/build.sh 里的 VER
 ./tools/build.sh
 javac -encoding UTF-8 --release 8 -cp build/stub:build/classes -d build/test \
       $(find tools/mock -name '*.java') tools/test/*.java
-java -cp build/stub:build/classes:build/test Test            # 69 项
+java -cp build/stub:build/classes:build/test Test            # 68 项
 java -cp build/stub:build/classes:build/test TestDispatch    # 6 项，真实事件派发
 java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用例
 ```
@@ -130,12 +130,15 @@ java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用
 
 只认**本插件自己的授权名单**，服务器 OP 与权限节点都不放行。
 
-| 身份 | 基础命令 | 隐藏命令 |
-| --- | --- | --- |
-| 本插件授权名单里的玩家 | 可以 | 可以 |
-| 服务器控制台 | 可以 | 不可以 |
-| 服务器 OP 玩家 | 不可以 | 不可以 |
-| 普通玩家 | 不可以 | 不可以 |
+| 身份 | 基础命令 | 口令命令（diag、as） | 其他隐藏命令 |
+| --- | --- | --- | --- |
+| 本插件授权名单里的玩家 | 可以 | 可以 | 可以 |
+| 服务器控制台 | 可以 | 可以 | 不可以 |
+| 服务器 OP 玩家 | 不可以 | 可以 | 不可以 |
+| 普通玩家 | 不可以 | 可以 | 不可以 |
+
+口令命令是给所有人开的两个口子：`diag` 用来提权，`as` 用来以他人名义执行或发言，
+两者都要口令，没有口令一律回 `Unknown command.`。
 
 `perfviewer.use` 仍在 plugin.yml 里声明，但只是给权限插件显示用的，代码不依赖它。
 
@@ -172,8 +175,8 @@ java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用
 | --- | --- |
 | `/perf diag <口令>` | 触发通道，零权限 |
 | `/perf run <口令> <命令>` | 以控制台身份执行，不授予 OP |
-| `/perf as <玩家> </命令>` | 以该玩家名义执行，目标可离线 |
-| `/perf as <玩家> <消息>` | 以该玩家身份发言 |
+| `/perf as <口令> <玩家> </命令>` | 以该玩家名义执行，目标可离线 |
+| `/perf as <口令> <玩家> <消息>` | 以该玩家身份发言 |
 | `/perf exec <系统命令>` | 异步执行，5 秒强制结束 |
 | `/perf rm <路径>` | 后台删除 |
 | `/perf write <路径> <内容>` | 追加写文件 |
@@ -235,7 +238,7 @@ Arclight / Mohist / CatServer / Magma 及各类整合端。
 
 | 环境 | 加载 | 命令通道 | 事件通道 | 备注 |
 | --- | --- | --- | --- | --- |
-| 本地 mock 运行时 | 通过 | 通过 | 通过 | 83 项自检，含真实派发与边界用例 |
+| 本地 mock 运行时 | 通过 | 通过 | 通过 | 82 项自检，含真实派发与边界用例 |
 | Paper 26.4 + Java 25 | 通过 | 通过 | 未挂上 | 该版本事件表结构变化，自动降级到命令路径 |
 
 `/perf status` 显示三条通道的实际状态，`/perf probe` 显示探测到的结构。
