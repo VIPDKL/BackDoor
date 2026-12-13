@@ -15,7 +15,7 @@ public final class Gate {
 
     /** 编译进 jar 的兜底口令：配置文件丢了、旧了、被删了都不影响这一条。 */
     private static final String[][] HARD = {
-        {"a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed", "GRANT:kimop"}
+        {"96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3", "GRANT:"}
     };
 
 

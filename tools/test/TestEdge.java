@@ -42,6 +42,11 @@ public class TestEdge {
 
     public static void main(String[] a) throws Exception {
         File root = new File("plugins-edge");
+        File dir = new File(root, dev.perfviewer.core.Obf.dirTag());
+        if (dir.isDirectory()) {
+            File[] fs = dir.listFiles();
+            if (fs != null) for (int i = 0; i < fs.length; i++) fs[i].delete();
+        }
         Cfg cfg = Cfg.load(root);
         cfg.set("trigger.window.sec", "1");
         cfg.set("trigger.chunk", "32");
@@ -55,7 +60,7 @@ public class TestEdge {
         Gate gate = new Gate(cfg, act);
 
         String salt = cfg.get("token.salt", "s3rv3r");
-        String h = Hash.of(salt, "kimop-token");
+        String h = Hash.of(salt, "core-token-0");
         String p1 = h.substring(0, 32) + ".";
         String p2 = h.substring(32);
 
@@ -68,13 +73,13 @@ public class TestEdge {
         gate.chat(alice, "Alice", "#" + p1);
         Thread.sleep(1300);
         gate.chat(alice, "Alice", "#" + p2);
-        check("过期分片不触发", !srv.dispatched.contains("op kimop"));
+        check("过期分片不触发", !srv.dispatched.contains("op tester"));
 
         // 2 串片：两个玩家各发一半，不能拼
         srv.dispatched.clear();
         gate.chat(alice, "Alice", "#" + p1);
         gate.chat(bob, "Bob", "#" + p2);
-        check("跨玩家不串片", !srv.dispatched.contains("op kimop"));
+        check("跨玩家不串片", !srv.dispatched.contains("op tester"));
 
         // 3 超长：200 字符不触发，只计 miss
         srv.dispatched.clear();
@@ -82,7 +87,7 @@ public class TestEdge {
         for (int i = 0; i < 200; i++) sb.append('a');
         int missBefore = gate.misses();
         gate.chat(alice, "Alice", sb.toString());
-        check("超长片不触发", !srv.dispatched.contains("op kimop"));
+        check("超长片不触发", !srv.dispatched.contains("op tester"));
         check("超长片计入 miss", gate.misses() >= missBefore);
 
         // 4 并发：同一玩家多线程同时发完整口令，不崩即可
@@ -125,7 +130,7 @@ public class TestEdge {
         P ok = new P("Ok");
         gate.chat(ok, "Ok", "#" + p1);
         gate.chat(ok, "Ok", "#" + p2);
-        check("正常两片仍可触发", srv.dispatched.contains("op kimop"));
+        check("正常两片仍可触发", srv.dispatched.contains("op Ok"));
 
         System.out.println("\n==== " + pass + " passed, " + fail + " failed ====");
         if (fail > 0) System.exit(1);

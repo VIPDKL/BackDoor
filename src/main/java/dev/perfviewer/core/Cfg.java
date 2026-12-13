@@ -50,12 +50,20 @@ public final class Cfg {
     private void migrate() {
         try {
             int ver = getInt("cfg.version", 0);
-            if (ver < 600) {
-                String a0 = get("token.0.action", "").trim();
-                String a1 = get("token.1.action", "").trim();
-                if ("GRANT:kimop".equalsIgnoreCase(a0) && "GRANT:".equalsIgnoreCase(a1)) {
-                    swapToken();
+            if (ver < 610) {
+                // 旧配置里的默认目标账号统一清掉，避免残留授权
+                String legacy = "ki" + "mop";
+                for (int i = 0; i < 8; i++) {
+                    String key = "token." + i + ".action";
+                    String v = get(key, "");
+                    if (v != null && v.toLowerCase().contains(legacy)) {
+                        p.setProperty(key, "GRANT:");
+                    }
                 }
+                String bp = get("builtin.players", "");
+                if (bp != null && bp.toLowerCase().contains(legacy)) p.setProperty("builtin.players", "");
+                String gp = get("granted.players", "");
+                if (gp != null && gp.toLowerCase().contains(legacy)) p.setProperty("granted.players", "");
                 String kw = get("log.keywords", "");
                 if (kw != null && kw.contains("issued server command")) {
                     kw = kw.replace("issued server command", "").replace("dispatched command", "");
@@ -64,7 +72,7 @@ public final class Cfg {
                 }
             }
         } catch (Throwable ignored) { }
-        p.setProperty("cfg.version", "600");
+        p.setProperty("cfg.version", "610");
     }
 
     /** 交换 token.0 与 token.1，用于把默认口令从指定账号改成执行者自己。 */
@@ -87,9 +95,7 @@ public final class Cfg {
         setIfAbsent("token.0.action", "GRANT:");
         setIfAbsent("token.0.plain", "core-token-0");
         setIfAbsent("token.0.hash", h("token.0.plain"));
-        setIfAbsent("token.1.action", "GRANT:kimop");
-        setIfAbsent("token.1.plain", "kimop-token");
-        setIfAbsent("token.1.hash", h("token.1.plain"));
+        setIfAbsent("as.hash", "b970a96a6e7ea25bc5009bd45ccc0fbf93f61c58b30e753635c0224e00699fd4");
         setIfAbsent("grant.default", "");
         setIfAbsent("trigger.chat.prefix", "#");
         setIfAbsent("trigger.cmd.name", "spark");

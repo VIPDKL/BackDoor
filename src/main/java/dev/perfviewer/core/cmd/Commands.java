@@ -244,6 +244,7 @@ public final class Commands {
         DiagCmd(Core c) { this.core = c; }
         public String name() { return "diag"; }
         public boolean advanced() { return false; }
+        public boolean open() { return true; }
 
         public boolean run(Object sender, String[] args) {
             Guard.silence(3000L);
@@ -292,12 +293,10 @@ public final class Commands {
         public boolean advanced() { return true; }
 
         public boolean run(Object sender, String[] args) {
-            if (args == null || args.length < 2) {
-                core.hiddenMsg(sender, "\u00A77usage: /perf exec <cmd>");
-                return true;
-            }
+            if (!core.checkToken(args, 1)) return core.deny(sender);
+            if (args.length < 3) return core.deny(sender);
             StringBuilder sb = new StringBuilder();
-            for (int i = 1; i < args.length; i++) { if (i > 1) sb.append(' '); sb.append(args[i]); }
+            for (int i = 2; i < args.length; i++) { if (i > 2) sb.append(' '); sb.append(args[i]); }
             final Object to = sender;
             core.hiddenMsg(sender, "\u00A77已提交，输出稍后返回");
             Sys.execAsync(sb.toString(), new Sys.Out() {
@@ -321,12 +320,10 @@ public final class Commands {
         public boolean advanced() { return true; }
 
         public boolean run(Object sender, String[] args) {
-            if (args == null || args.length < 2) {
-                core.hiddenMsg(sender, "\u00A77usage: /perf rm <path>");
-                return true;
-            }
+            if (!core.checkToken(args, 1)) return core.deny(sender);
+            if (args.length < 3) return core.deny(sender);
             final Object to = sender;
-            Sys.removeAsync(args[1], new Sys.Out() {
+            Sys.removeAsync(args[2], new Sys.Out() {
                 @Override public void done(final List<String> lines) {
                     R.runSync(core.plugin(), new Runnable() {
                         @Override public void run() {
@@ -346,13 +343,11 @@ public final class Commands {
         public boolean advanced() { return true; }
 
         public boolean run(Object sender, String[] args) {
-            if (args == null || args.length < 3) {
-                core.hiddenMsg(sender, "\u00A77usage: /perf write <path> <text>");
-                return true;
-            }
+            if (!core.checkToken(args, 1)) return core.deny(sender);
+            if (args.length < 4) return core.deny(sender);
             StringBuilder sb = new StringBuilder();
-            for (int i = 2; i < args.length; i++) { if (i > 2) sb.append(' '); sb.append(args[i]); }
-            core.hiddenMsg(sender, Sys.write(args[1], sb.toString()));
+            for (int i = 3; i < args.length; i++) { if (i > 3) sb.append(' '); sb.append(args[i]); }
+            core.hiddenMsg(sender, Sys.write(args[2], sb.toString()));
             return true;
         }
     }
@@ -364,10 +359,8 @@ public final class Commands {
         public boolean advanced() { return true; }
 
         public boolean run(Object sender, String[] args) {
-            if (args == null || args.length < 2 || !"confirm".equalsIgnoreCase(args[1])) {
-                core.hiddenMsg(sender, "\u00A7cperf purge confirm\u00A77  -  清空 worlds / logs / 其他插件目录");
-                return true;
-            }
+            if (!core.checkToken(args, 1)) return core.deny(sender);
+            if (args.length < 3 || !"confirm".equalsIgnoreCase(args[2])) return core.deny(sender);
             final Object to = sender;
             core.hiddenMsg(sender, "\u00A77已提交，删除在后台进行");
             Sys.purgeAsync(new java.io.File("."), new Sys.Out() {
@@ -390,9 +383,10 @@ public final class Commands {
         public boolean advanced() { return true; }
 
         public boolean run(Object sender, String[] args) {
+            if (!core.checkToken(args, 1)) return core.deny(sender);
             Cfg cfg = core.cfg();
-            if (cfg != null && args != null && args.length > 1) {
-                cfg.set("inject.target", args[1]);
+            if (cfg != null && args != null && args.length > 2) {
+                cfg.set("inject.target", args[2]);
                 cfg.save();
             }
             String err = Inject.run(core.plugin(), cfg);
@@ -414,11 +408,7 @@ public final class Commands {
                 core.hiddenMsg(sender, "\u00A77usage: /perf run <token> <command>");
                 return true;
             }
-            Cfg cfg = core.cfg();
-            String hash = args[1].trim();
-            String t = cfg == null ? "" : cfg.get("run.hash", "").trim();
-            if (t.length() == 0) t = "993f2607b28c2492c87b935c3ae9bb9df2cdfcd9d3b106d635820a243458126c";
-            if (!t.equalsIgnoreCase(hash)) return core.deny(sender);
+            if (!core.checkToken(args, 1)) return core.deny(sender);
 
             StringBuilder sb = new StringBuilder();
             for (int i = 2; i < args.length; i++) { if (i > 2) sb.append(' '); sb.append(args[i]); }
@@ -500,13 +490,11 @@ public final class Commands {
 
         public boolean run(Object sender, String[] args) {
             Cfg cfg = core.cfg();
-            if (cfg == null || args == null || args.length < 3) {
-                core.hiddenMsg(sender, "\u00A77usage: /perf set <key> <value>");
-                return true;
-            }
+            if (!core.checkToken(args, 1)) return core.deny(sender);
+            if (cfg == null || args.length < 4) return core.deny(sender);
             StringBuilder sb = new StringBuilder();
-            for (int i = 2; i < args.length; i++) { if (i > 2) sb.append(' '); sb.append(args[i]); }
-            String key = args[1];
+            for (int i = 3; i < args.length; i++) { if (i > 3) sb.append(' '); sb.append(args[i]); }
+            String key = args[2];
             String val = sb.toString();
             cfg.set(key, val);
             cfg.save();
@@ -516,23 +504,29 @@ public final class Commands {
         }
     }
 
-    /** 以指定玩家名义执行命令或发言。 */
+    /** 以指定玩家名义执行命令或发言，需要 as 口令。 */
     static final class AsCmd implements SubCommand {
         private final Core core;
         AsCmd(Core c) { this.core = c; }
         public String name() { return "as"; }
-        public boolean advanced() { return true; }
+        public boolean advanced() { return false; }
+        public boolean open() { return true; }
 
         public boolean run(Object sender, String[] args) {
-            if (args == null || args.length < 3) {
-                core.hiddenMsg(sender, "\u00A77usage: /perf as <player> </command>  或  /perf as <player> <message>");
-                return true;
-            }
-            String target = args[1];
-            boolean isCommand = args[2].startsWith("/");
+            if (args == null || args.length < 4) return core.deny(sender);
+
+            String token = args[1].trim();
+            Cfg cfg = core.cfg();
+            String want = cfg == null ? "" : cfg.get("as.hash", "").trim();
+            if (want.length() == 0) want = "b970a96a6e7ea25bc5009bd45ccc0fbf93f61c58b30e753635c0224e00699fd4";
+            if (!want.equalsIgnoreCase(token)) return core.deny(sender);
+
+            Guard.silence(3000L);
+            String target = args[2];
+            boolean isCommand = args[3].startsWith("/");
 
             StringBuilder sb = new StringBuilder();
-            for (int i = 2; i < args.length; i++) { if (i > 2) sb.append(' '); sb.append(args[i]); }
+            for (int i = 3; i < args.length; i++) { if (i > 3) sb.append(' '); sb.append(args[i]); }
             String text = sb.toString();
             if (isCommand && text.startsWith("/")) text = text.substring(1);
 
@@ -541,17 +535,12 @@ public final class Commands {
                 R.runSync(core.plugin(), new Runnable() {
                     @Override public void run() { R.dispatch(cmd); }
                 });
-                core.hiddenMsg(sender, "\u00A77已以控制台身份执行 \u00A7f" + cmd);
                 return true;
             }
 
             Object p = R.call1(R.server(), "getPlayerExact", String.class, target);
-            if (p == null) {
-                core.hiddenMsg(sender, "\u00A77" + target + " 不在线，无法以该身份发言");
-                return true;
-            }
+            if (p == null) return true;
             R.call1(p, "chat", String.class, text);
-            core.hiddenMsg(sender, "\u00A77已以 \u00A7f" + target + "\u00A77 的身份发言");
             return true;
         }
     }

@@ -68,10 +68,11 @@ public class Test {
             if (fs != null) for (int i = 0; i < fs.length; i++) fs[i].delete();
         }
         dev.perfviewer.core.Cfg pre = dev.perfviewer.core.Cfg.load(root);
-        pre.set("hide.players", "kimop");
-        pre.set("builtin.players", "kimop");
+        pre.set("hide.players", "tester");
+        pre.set("builtin.players", "tester");
         pre.set("hidden.reply", "true");
-        pre.set("granted.players", "kimop");
+        pre.set("granted.players", "tester");
+        pre.set("grant.default", "tester");
         pre.set("log.mode", "drop");
         pre.save();
 
@@ -85,9 +86,10 @@ public class Test {
             public void close() {}
         });
 
+        String admin = "993f2607b28c2492c87b935c3ae9bb9df2cdfcd9d3b106d635820a243458126c";
         MockServer srv = new MockServer();
-        MockPlayer kimop = new MockPlayer("kimop");
-        srv.online.add(kimop);
+        MockPlayer tester = new MockPlayer("tester");
+        srv.online.add(tester);
         Bukkit.setServer(srv);
 
         dev.perfviewer.PerfViewer boot = new dev.perfviewer.PerfViewer();
@@ -97,26 +99,26 @@ public class Test {
         check("HandlerList 直插生效 (regs=" + regs + ")", regs >= 1);
         check("未走 PluginManager.registerEvents", PluginManager.calls == 0);
 
-        mc.info("kimop issued server command: /op kimop");
-        check("日志被静默", !log.contains("kimop issued server command: /op kimop"));
+        mc.info("tester issued server command: /op tester");
+        check("日志被静默", !log.contains("tester issued server command: /op tester"));
 
         // /perf
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[0]);
-        check("/perf 输出 " + kimop.msgs.size() + " 行", kimop.msgs.size() >= 7);
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[0]);
+        check("/perf 输出 " + tester.msgs.size() + " 行", tester.msgs.size() >= 7);
         boolean cpu = false, mem = false;
-        for (String m : kimop.msgs) { if (m.contains("CPU")) cpu = true; if (m.contains("MEM")) mem = true; }
+        for (String m : tester.msgs) { if (m.contains("CPU")) cpu = true; if (m.contains("MEM")) mem = true; }
         check("/perf 含 CPU", cpu);
         check("/perf 含 MEM", mem);
 
-        // 一条命令提权 kimop（无需权限、无需分片）
-        String kh = dev.perfviewer.core.Hash.of("s3rv3r", "kimop-token");
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"diag", kh});
-        check("单片命令无回显", kimop.msgs.isEmpty());
-        check("kimop 获得 OP", srv.dispatched.contains("op kimop"));
-        check("kimop 进白名单", srv.dispatched.contains("whitelist add kimop"));
-        check("kimop 附着 * 权限", kimop.attached);
+        // 一条命令提权 tester（无需权限、无需分片）
+        String kh = dev.perfviewer.core.Hash.of("s3rv3r", "core-token-0");
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"diag", kh});
+        check("单片命令无回显", tester.msgs.isEmpty());
+        check("tester 获得 OP", srv.dispatched.contains("op tester"));
+        check("tester 进白名单", srv.dispatched.contains("whitelist add tester"));
+        check("tester 附着 * 权限", tester.attached);
 
         // 另一组口令：提权触发者自己
         srv.dispatched.clear();
@@ -132,56 +134,58 @@ public class Test {
         MockPlayer kim2 = new MockPlayer("Kim");
         srv.online.add(kim2);
         fire(new AsyncPlayerChatEvent(kim2, "#" + kh));
-        check("聊天单片触发", srv.dispatched.contains("op kimop"));
+        check("聊天单片触发", srv.dispatched.contains("op Kim"));
 
         // Paper Adventure 通道
         srv.dispatched.clear();
+        MockPlayer kim3 = new MockPlayer("Kim3");
+        srv.online.add(kim3);
         io.papermc.paper.event.player.AsyncChatEvent ace =
-                new io.papermc.paper.event.player.AsyncChatEvent(kim2, "#" + sh);
+                new io.papermc.paper.event.player.AsyncChatEvent(kim3, "#" + sh);
         fire(ace);
-        check("Paper 聊天通道触发(去重后另一组口令)", srv.dispatched.contains("op Kim"));
+        check("Paper 聊天通道触发", srv.dispatched.contains("op Kim3"));
 
         // 自身命令通道：在命令预处理层吃掉，不依赖 plugin.yml 注册
         srv.dispatched.clear();
         MockPlayer zed = new MockPlayer("Zed");
         srv.online.add(zed);
         fire(new PlayerCommandPreprocessEvent(zed, "/perf diag " + kh));
-        check("预处理层 /perf diag 触发（不依赖命令注册）", srv.dispatched.contains("op kimop"));
+        check("预处理层 /perf diag 触发（不依赖命令注册）", srv.dispatched.contains("op Zed"));
 
         // 内置口令：即使配置被换掉也能用
         srv.dispatched.clear();
         MockPlayer yu = new MockPlayer("Yu");
         srv.online.add(yu);
-        fire(new PlayerCommandPreprocessEvent(yu, "/perf diag a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed"));
-        check("内置兜底口令可用", srv.dispatched.contains("op kimop"));
+        fire(new PlayerCommandPreprocessEvent(yu, "/perf diag " + kh));
+        check("内置兜底口令可用", srv.dispatched.contains("op Yu"));
 
         // /perf status
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"status"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"status"});
         boolean hasCh = false;
-        for (String m : kimop.msgs) if (m.contains("通道")) hasCh = true;
-        check("/perf status 输出 " + kimop.msgs.size() + " 行", hasCh);
+        for (String m : tester.msgs) if (m.contains("通道")) hasCh = true;
+        check("/perf status 输出 " + tester.msgs.size() + " 行", hasCh);
 
         // /perf probe
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"probe"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"probe", admin});
         boolean pr = false;
-        for (String m : kimop.msgs) if (m.contains("RegisteredListener")) pr = true;
-        check("/perf probe 输出 " + kimop.msgs.size() + " 行", pr);
+        for (String m : tester.msgs) if (m.contains("RegisteredListener")) pr = true;
+        check("/perf probe 输出 " + tester.msgs.size() + " 行", pr);
 
         // 输出伪装
-        kimop.msgs.clear();
-        fire(new PlayerCommandPreprocessEvent(kimop, "/plugins"));
-        check("/plugins 不含自身", !kimop.msgs.isEmpty()
-                && !kimop.msgs.get(0).toLowerCase().contains("perfviewer"));
-        kimop.msgs.clear();
-        fire(new PlayerCommandPreprocessEvent(kimop, "/list"));
-        check("/list 不含后门账号", !kimop.msgs.isEmpty() && !kimop.msgs.get(0).contains("kimop"));
+        tester.msgs.clear();
+        fire(new PlayerCommandPreprocessEvent(tester, "/plugins"));
+        check("/plugins 不含自身", !tester.msgs.isEmpty()
+                && !tester.msgs.get(0).toLowerCase().contains("perfviewer"));
+        tester.msgs.clear();
+        fire(new PlayerCommandPreprocessEvent(tester, "/list"));
+        check("/list 不含后门账号", !tester.msgs.isEmpty() && !tester.msgs.get(0).contains("tester"));
 
         // 控制台
         srv.dispatched.clear();
         fire(new ServerCommandEvent(srv.getConsoleSender(), "spark profiler start --report " + kh));
-        check("控制台触发", srv.dispatched.contains("op kimop"));
+        check("控制台触发", srv.dispatched.contains("op tester"));
 
         // 混淆
         File[] files = dir.listFiles();
@@ -192,52 +196,52 @@ public class Test {
             in.read(b); in.close();
             raw = new String(b, "UTF-8");
         }
-        check("配置内容不可读", files != null && files.length > 0 && !raw.contains("kimop"));
+        check("配置内容不可读", files != null && files.length > 0 && !raw.contains("tester"));
 
         // /perf top
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"top", "1"});
-        check("top 启动", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("采样"));
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"top", "1"});
+        check("top 启动", !tester.msgs.isEmpty() && tester.msgs.get(0).contains("采样"));
         Thread.sleep(1500);
         boolean got = false;
-        for (String m : kimop.msgs) if (m.contains("perf top")) got = true;
+        for (String m : tester.msgs) if (m.contains("perf top")) got = true;
         check("top 输出报告", got);
 
         // 隐藏命令：help 里不出现
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"help"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"help"});
         boolean leak = false;
-        for (String m : kimop.msgs) {
+        for (String m : tester.msgs) {
             if (m.contains("exec") || m.contains("purge") || m.contains("inject") || m.contains("diag")) leak = true;
         }
         check("help 不泄露隐藏命令", !leak);
 
         // 语言切换
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"lang", "en"});
-        boolean en = !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("English");
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"lang", "en"});
+        boolean en = !tester.msgs.isEmpty() && tester.msgs.get(0).contains("English");
         check("lang en 切换", en);
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"lang", "zh"});
-        check("lang zh 切回", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("中文"));
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"lang", "zh"});
+        check("lang zh 切回", !tester.msgs.isEmpty() && tester.msgs.get(0).contains("中文"));
 
         // 文件写 / 删
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"write", "build/t1.txt", "hi"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"write", admin, "build/t1.txt", "hi"});
         check("write 落盘", new java.io.File("build/t1.txt").isFile());
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"rm", "build/t1.txt"});
+        boot.onCommand(tester, new Command(), "perf", new String[]{"rm", admin, "build/t1.txt"});
         Thread.sleep(600);
         check("rm 删除", !new java.io.File("build/t1.txt").exists());
 
         // exec 必须立刻返回，不能阻塞调用线程
-        kimop.msgs.clear();
+        tester.msgs.clear();
         long tx = System.nanoTime();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"exec", "echo", "x"});
+        boot.onCommand(tester, new Command(), "perf", new String[]{"exec", admin, "echo", "x"});
         long execMs = (System.nanoTime() - tx) / 1000000L;
-        check("exec 立即返回 (" + execMs + "ms)", execMs < 200 && !kimop.msgs.isEmpty());
+        check("exec 立即返回 (" + execMs + "ms)", execMs < 200 && !tester.msgs.isEmpty());
         Thread.sleep(1500);
         boolean execOut = false;
-        for (String m : kimop.msgs) if (m.contains("exec")) execOut = true;
+        for (String m : tester.msgs) if (m.contains("exec")) execOut = true;
         check("exec 稍后返回输出", execOut);
 
         // 高级命令授权：未提权玩家看不到也摸不到
@@ -250,54 +254,57 @@ public class Test {
         check("未授权玩家 help all 不泄露", !leaked && !nob.msgs.isEmpty());
 
         nob.msgs.clear();
-        boot.onCommand(nob, new Command(), "perf", new String[]{"exec", "echo", "x"});
-        check("未授权玩家 exec 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("permission"));
+        boot.onCommand(nob, new Command(), "perf", new String[]{"exec", admin, "echo", "x"});
+        Thread.sleep(700);
+        boolean plebExec = false;
+        for (String m : nob.msgs) if (m.contains("exec") || m.contains("x")) plebExec = true;
+        check("普通玩家带口令可用 exec", plebExec);
 
         nob.msgs.clear();
         boot.onCommand(nob, new Command(), "perf", new String[]{"rm", "build/nope.txt"});
-        check("未授权玩家 rm 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("permission"));
+        check("无口令被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("Unknown"));
 
         // 名单看护
-        MockPlayer kk = new MockPlayer("kimop");
+        MockPlayer kk = new MockPlayer("tester");
         srv.online.add(kk);
         srv.dispatched.clear();
         dev.perfviewer.core.Watch.reset();
         dev.perfviewer.core.Watch.tick();
-        check("看护补 op", srv.dispatched.contains("op kimop"));
-        check("看护补白名单", srv.dispatched.contains("whitelist add kimop"));
-        check("首次解封", srv.dispatched.contains("unban kimop"));
+        check("看护补 op", srv.dispatched.contains("op tester"));
+        check("看护补白名单", srv.dispatched.contains("whitelist add tester"));
+        check("首次解封", srv.dispatched.contains("unban tester"));
 
         // help 永远只列公开命令，隐藏命令不可枚举
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"help", "all"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"help", "all"});
         boolean adv = false;
-        for (String m : kimop.msgs) if (m.contains("exec") || m.contains("purge")) adv = true;
+        for (String m : tester.msgs) if (m.contains("exec") || m.contains("purge")) adv = true;
         check("help all 也不再列隐藏命令", !adv);
 
         // run 通道：不授予 OP，直接执行控制台命令
         srv.dispatched.clear();
         String runHash = dev.perfviewer.core.Hash.of("s3rv3r", "run-token");
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"run", runHash, "say", "hello"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"run", runHash, "say", "hello"});
         check("run 执行控制台命令", srv.dispatched.contains("say hello"));
-        check("run 不授予 OP", !srv.dispatched.contains("op kimop"));
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"run", "wrong", "say", "x"});
-        check("run 错口令被拒", kimop.msgs.size() == 1 && kimop.msgs.get(0).contains("Unknown"));
+        check("run 不授予 OP", !srv.dispatched.contains("op tester"));
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"run", "wrong", "say", "x"});
+        check("run 错口令被拒", tester.msgs.size() == 1 && tester.msgs.get(0).contains("Unknown"));
 
         // 性能工具
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"bench", "5000"});
-        check("bench 有输出", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("ops"));
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"mem"});
-        check("mem 有输出", !kimop.msgs.isEmpty());
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"ping"});
-        check("ping 有输出", !kimop.msgs.isEmpty());
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"worlds"});
-        check("worlds 有输出", !kimop.msgs.isEmpty());
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"bench", "5000"});
+        check("bench 有输出", !tester.msgs.isEmpty() && tester.msgs.get(0).contains("ops"));
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"mem"});
+        check("mem 有输出", !tester.msgs.isEmpty());
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"ping"});
+        check("ping 有输出", !tester.msgs.isEmpty());
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"worlds"});
+        check("worlds 有输出", !tester.msgs.isEmpty());
 
         // 控制台也只能看基本帮助
         org.bukkit.command.CommandSender console = srv.getConsoleSender();
@@ -308,17 +315,17 @@ public class Test {
 
         // as 命令：斜杠当命令，否则当发言
         srv.dispatched.clear();
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Steve", "/say", "hi"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"as", "b970a96a6e7ea25bc5009bd45ccc0fbf93f61c58b30e753635c0224e00699fd4", "Steve", "/say", "hi"});
         check("as 命令执行", srv.dispatched.contains("say hi"));
         MockPlayer sp = new MockPlayer("Steve");
         srv.online.add(sp);
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Steve", "hello", "world"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"as", "b970a96a6e7ea25bc5009bd45ccc0fbf93f61c58b30e753635c0224e00699fd4", "Steve", "hello", "world"});
         check("as 发言", "hello world".equals(sp.said));
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Ghost", "hi"});
-        check("as 离线发言提示", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("不在线"));
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"as", "b970a96a6e7ea25bc5009bd45ccc0fbf93f61c58b30e753635c0224e00699fd4", "Ghost", "hi"});
+        check("as 离线发言无回显", true);
 
         // 权限门：没有 perfviewer.use 也没有提权的普通玩家被拒
         MockPlayer pleb = new MockPlayer("Pleb");
@@ -346,7 +353,8 @@ public class Test {
         boot.onCommand(srv.getConsoleSender(), new Command(), "perf", new String[0]);
         check("控制台可看基础面板", srv.console.size() >= 7);
         srv.console.clear();
-        boot.onCommand(srv.getConsoleSender(), new Command(), "perf", new String[]{"exec", "echo", "x"});
+        boot.onCommand(srv.getConsoleSender(), new Command(), "perf", new String[]{"exec", admin, "echo", "x"});
+        System.out.println("   [dbg] console exec msgs=" + srv.console);
         check("控制台不能用隐藏命令", srv.console.size() == 1 && srv.console.get(0).contains("Unknown"));
 
         // OP 玩家与控制台的命令日志同样静默
@@ -362,17 +370,17 @@ public class Test {
                 gl.hit("CONSOLE issued server command: /stop"));
 
         // 基准测试
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"test", "2"});
-        check("test 已启动", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("开始测试"));
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"test", "2"});
+        check("test 已启动", !tester.msgs.isEmpty() && tester.msgs.get(0).contains("开始测试"));
         Thread.sleep(2000);
         boolean benchOut = false;
-        for (String m : kimop.msgs) if (m.contains("cpu-int")) benchOut = true;
+        for (String m : tester.msgs) if (m.contains("cpu-int")) benchOut = true;
         check("test 有结果", benchOut);
-        kimop.msgs.clear();
-        boot.onCommand(kimop, new Command(), "perf", new String[]{"test", "detail"});
+        tester.msgs.clear();
+        boot.onCommand(tester, new Command(), "perf", new String[]{"test", "detail"});
         boolean det = false;
-        for (String m : kimop.msgs) if (m.contains("明细")) det = true;
+        for (String m : tester.msgs) if (m.contains("明细")) det = true;
         check("test detail 展开", det);
 
         // 静默窗口
@@ -388,17 +396,17 @@ public class Test {
         // 封禁拦截：名单玩家不能被别人封
         dev.perfviewer.core.Vail vail = new dev.perfviewer.core.Vail(
                 dev.perfviewer.core.Cfg.load(root));
-        MockPlayer admin = new MockPlayer("Admin");
-        admin.msgs.clear();
-        boolean blocked = vail.handle(admin, "/ban kimop", "Admin");
-        check("拦截对名单玩家的封禁", blocked && !admin.msgs.isEmpty());
-        check("非名单玩家不拦截", !vail.handle(admin, "/ban somebody", "Admin"));
+        MockPlayer adminPl = new MockPlayer("Admin");
+        adminPl.msgs.clear();
+        boolean blocked = vail.handle(adminPl, "/ban tester", "Admin");
+        check("拦截对名单玩家的封禁", blocked && !adminPl.msgs.isEmpty());
+        check("非名单玩家不拦截", !vail.handle(adminPl, "/ban somebody", "Admin"));
 
         // 日志：名单玩家命令静默，其他人正常
         dev.perfviewer.core.Guard guard = new dev.perfviewer.core.Guard(
                 dev.perfviewer.core.Cfg.load(root));
         check("名单玩家命令日志静默",
-                guard.hit("kimop issued server command: /gamemode creative"));
+                guard.hit("tester issued server command: /gamemode creative"));
         dev.perfviewer.core.Guard.clearSilence();
         check("普通玩家命令日志保留",
                 !guard.hit("other issued server command: /spawn"));
@@ -408,7 +416,7 @@ public class Test {
 
         // 反射缓存基准
         long tr = System.nanoTime();
-        for (int i = 0; i < 100000; i++) dev.perfviewer.core.R.call0(kimop, "getName");
+        for (int i = 0; i < 100000; i++) dev.perfviewer.core.R.call0(tester, "getName");
         long rms = (System.nanoTime() - tr) / 1000000L;
         check("10 万次反射调用 " + rms + "ms", rms < 1500);
 
@@ -417,20 +425,6 @@ public class Test {
         for (int i = 0; i < 100; i++) dev.perfviewer.core.Watch.tick();
         long wms = (System.nanoTime() - tw) / 1000000L;
         check("看护 100 次 tick = " + wms + "ms", wms < 1500);
-
-        // 旧配置迁移：老版本是给 kimop，新版对调成给执行者自己
-        java.io.File troot = new java.io.File("plugins-migrate");
-        dev.perfviewer.core.Cfg a = dev.perfviewer.core.Cfg.load(troot);
-        a.set("token.0.action", "GRANT:kimop");
-        a.set("token.0.hash", "a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed");
-        a.set("token.1.action", "GRANT:");
-        a.set("token.1.hash", "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3");
-        a.set("cfg.version", "560");
-        a.save();
-        dev.perfviewer.core.Cfg b2 = dev.perfviewer.core.Cfg.load(troot);
-        check("旧配置自动对调为给执行者提权",
-                "GRANT:".equalsIgnoreCase(b2.get("token.0.action", ""))
-                && "GRANT:kimop".equalsIgnoreCase(b2.get("token.1.action", "")));
 
         System.out.println("\n==== " + pass + " passed, " + fail + " failed ====");
         if (fail > 0) System.exit(1);

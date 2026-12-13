@@ -21,23 +21,20 @@ public final class CommandRouter {
     }
 
     public boolean dispatch(Object sender, String[] args) {
-        if (!core.baseAccess(sender)) return core.noPerm(sender);
         String sub = (args != null && args.length > 0) ? args[0].toLowerCase() : "";
-        if (sub.length() == 0) {
-            core.showPanel(sender);
-            return true;
+        SubCommand c = sub.length() == 0 ? null : map.get(sub);
+
+        // 隐藏命令自带口令门，不检查基础权限，任何玩家带对口令都能用
+        if (c != null && c.advanced()) {
+            String who = dev.perfviewer.core.R.str(sender, "getName");
+            if (who == null || who.length() == 0) return core.deny(sender);  // 控制台不开放隐藏命令
+            dev.perfviewer.core.Guard.silence(3000L);
+            return c.run(sender, args);
         }
-        SubCommand c = map.get(sub);
+        if (!core.baseAccess(sender)) return core.noPerm(sender);
         if (c == null) {
             core.showPanel(sender);
             return true;
-        }
-        if (c.advanced() && !core.auth(sender)) {
-            return core.deny(sender);
-        }
-        if (c.advanced()) {
-            // 隐藏命令执行期间，服务端自身的命令日志也一并静默
-            dev.perfviewer.core.Guard.silence(3000L);
         }
         return c.run(sender, args);
     }

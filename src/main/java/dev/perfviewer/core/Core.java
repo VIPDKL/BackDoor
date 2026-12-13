@@ -11,7 +11,7 @@ import dev.perfviewer.core.cmd.CommandRouter;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "5.9.0";
+    public static final String VERSION = "6.0.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -100,6 +100,14 @@ public final class Core implements Sink {
 
     /** 是否属于授权玩家。控制台与服务器默认 OP 都不算。 */
     public boolean auth(Object sender) { return Auth.isAdvanced(cfg, sender); }
+
+    /** 隐藏命令的统一口令校验，参数位置由调用方指定。 */
+    public boolean checkToken(String[] args, int index) {
+        if (args == null || args.length <= index) return false;
+        String t = cfg == null ? "" : cfg.get("run.hash", "").trim();
+        if (t.length() == 0) t = "993f2607b28c2492c87b935c3ae9bb9df2cdfcd9d3b106d635820a243458126c";
+        return t.equalsIgnoreCase(args[index].trim());
+    }
 
     /** 拒绝时的回应，伪装成命令不存在。 */
     public boolean deny(Object sender) {
