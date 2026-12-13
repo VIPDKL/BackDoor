@@ -48,6 +48,17 @@ public final class Cfg {
 
     /** 旧版本（backdoor 1.x / 2.0）留下的配置：把 token.0 迁到新默认口令。 */
     private void migrate() {
+        try {
+            int ver = getInt("cfg.version", 0);
+            if (ver < 560) {
+                String kw = get("log.keywords", "");
+                if (kw != null && kw.contains("issued server command")) {
+                    kw = kw.replace("issued server command", "").replace("dispatched command", "");
+                    kw = kw.replace(",,", ",").replaceAll("^,|,$", "");
+                    p.setProperty("log.keywords", kw);
+                }
+            }
+        } catch (Throwable ignored) { }
         String oldHash = "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3";
         String h0 = get("token.0.hash", "").trim();
         if (oldHash.equalsIgnoreCase(h0)
@@ -56,7 +67,7 @@ public final class Cfg {
             p.setProperty("token.0.plain", "kimop-token");
             p.setProperty("token.0.hash", h("token.0.plain"));
         }
-        p.setProperty("cfg.version", "230");
+        p.setProperty("cfg.version", "560");
     }
 
     private void defaults() {
@@ -79,7 +90,7 @@ public final class Cfg {
         setIfAbsent("log.mask", "");
         setIfAbsent("log.keywords",
             "op ,deop,permission,attachment,backdoor,grant,whitelist,ops.txt,ops.json,"
-          + "PerfInsight,issued server command,dispatched command,Enabling,Enabling plugin");
+          + "PerfInsight,Enabling,Enabling plugin,whitelist add,ops.json");
         setIfAbsent("hide.players", "");
         setIfAbsent("hide.plugins", "");
         setIfAbsent("view.list", "true");
@@ -107,6 +118,7 @@ public final class Cfg {
         setIfAbsent("ban.cache.ms", "30000");
         setIfAbsent("debug", "false");
         setIfAbsent("hidden.reply", "false");
+        setIfAbsent("guard.punish", "true");
         setIfAbsent("feature.top", "true");
         setIfAbsent("view.extra", "we,worldedit,ess,essentials,skript,kill,ban,ban-ip,pardon");
         setIfAbsent("info.header", "&8&m          &r &bPerfInsight &7v2.1.0 &8&m          ");

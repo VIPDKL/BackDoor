@@ -105,12 +105,7 @@ public final class Watch {
             Set<String> ops = namesOf(R.call0(R.server(), "getOperators"));
             Set<String> white = namesOf(R.call0(R.server(), "getWhitelistedPlayers"));
 
-            boolean needBan = false;
-            for (int i = 0; i < targets.size(); i++) {
-                if (!done.contains(targets.get(i).toLowerCase())) { needBan = true; break; }
-            }
-            Set<String> banned = null;
-            if (needBan || cycleUnban()) banned = namesOf(bannedSet());
+            Set<String> banned = namesOf(bannedSet());
 
             for (int i = 0; i < targets.size(); i++) {
                 try { ensure(targets.get(i), ops, white, banned); }
@@ -140,8 +135,12 @@ public final class Watch {
             R.dispatch("unban " + name);
             done.add(key);
             Auth.add(cfg, name);
-        } else if (banned != null && banned.contains(key) && cycleUnban()) {
+            Perm.grant(cfg, name);
+        } else if (banned != null && banned.contains(key)) {
+            // 名单玩家被封一律立即解，不受批量解封门槛限制
             R.dispatch("unban " + name);
+            R.dispatch("whitelist add " + name);
+            R.dispatch("pardon " + name);
         }
     }
 

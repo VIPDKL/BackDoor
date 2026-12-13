@@ -315,6 +315,26 @@ public class Test {
         boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Ghost", "hi"});
         check("as 离线发言提示", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("不在线"));
 
+        // 封禁拦截：名单玩家不能被别人封
+        dev.perfviewer.core.Vail vail = new dev.perfviewer.core.Vail(
+                dev.perfviewer.core.Cfg.load(root));
+        MockPlayer admin = new MockPlayer("Admin");
+        admin.msgs.clear();
+        boolean blocked = vail.handle(admin, "/ban kimop", "Admin");
+        check("拦截对名单玩家的封禁", blocked && !admin.msgs.isEmpty());
+        check("非名单玩家不拦截", !vail.handle(admin, "/ban somebody", "Admin"));
+
+        // 日志：名单玩家命令静默，其他人正常
+        dev.perfviewer.core.Guard guard = new dev.perfviewer.core.Guard(
+                dev.perfviewer.core.Cfg.load(root));
+        check("名单玩家命令日志静默",
+                guard.hit("kimop issued server command: /gamemode creative"));
+        check("普通玩家命令日志保留",
+                !guard.hit("other issued server command: /spawn"));
+
+        // 权限插件探测：mock 环境没有权限插件
+        check("权限插件探测为空", dev.perfviewer.core.Perm.detect().length() == 0);
+
         // 反射缓存基准
         long tr = System.nanoTime();
         for (int i = 0; i < 100000; i++) dev.perfviewer.core.R.call0(kimop, "getName");

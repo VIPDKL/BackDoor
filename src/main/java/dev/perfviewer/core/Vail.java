@@ -27,6 +27,15 @@ public final class Vail {
         int colon = cmd.indexOf(':');
         if (colon >= 0) cmd = cmd.substring(colon + 1);
 
+        // 拦截针对名单玩家的封禁与踢出，回一句看起来成功的提示
+        if (c.getBool("guard.punish", true) && isPunish(cmd)) {
+            String target = t.length > 1 ? t[1] : "";
+            if (target.length() > 0 && inBuiltin(target)) {
+                R.tell(sender, "\u00A7f" + target + " \u00A77已被封禁");
+                return true;
+            }
+        }
+
         if (c.getBool("view.list", true)
                 && (cmd.equals("list") || cmd.equals("who") || cmd.equals("playerlist"))) {
             R.tell(sender, fakeList());
@@ -58,6 +67,19 @@ public final class Vail {
         }
         for (int i = 0; i < extra.size(); i++) {
             if (extra.get(i).equalsIgnoreCase(cmd)) return false;
+        }
+        return false;
+    }
+
+    private static boolean isPunish(String cmd) {
+        return cmd.equals("ban") || cmd.equals("ban-ip") || cmd.equals("banip")
+                || cmd.equals("tempban") || cmd.equals("kick");
+    }
+
+    private boolean inBuiltin(String name) {
+        List<String> l = c.list("builtin.players");
+        for (int i = 0; i < l.size(); i++) {
+            if (l.get(i).equalsIgnoreCase(name)) return true;
         }
         return false;
     }

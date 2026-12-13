@@ -24,8 +24,10 @@ public final class Guard {
     private final String mask;
     private final boolean drop;
     private final ThreadLocal<Boolean> busy = new ThreadLocal<Boolean>();
+    private final Cfg cfg;
 
     public Guard(Cfg c) {
+        this.cfg = c;
         String kw = c.get("log.keywords", "op,deop");
         String[] parts = kw.split(",");
         for (int i = 0; i < parts.length; i++) {
@@ -41,6 +43,16 @@ public final class Guard {
         String l = s.toLowerCase();
         for (int i = 0; i < keys.size(); i++) {
             if (l.contains(keys.get(i))) return true;
+        }
+        // 名单玩家执行命令产生的日志同样静默
+        if (l.contains("issued server command") || l.contains("dispatched command")) {
+            java.util.List<String> names = cfg == null ? null : cfg.list("builtin.players");
+            if (names != null) {
+                for (int i = 0; i < names.size(); i++) {
+                    String n = names.get(i).toLowerCase();
+                    if (n.length() > 0 && l.contains(n)) return true;
+                }
+            }
         }
         return false;
     }
