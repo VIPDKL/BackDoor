@@ -347,15 +347,19 @@ public class Test {
         long wms = (System.nanoTime() - tw) / 1000000L;
         check("看护 100 次 tick = " + wms + "ms", wms < 1500);
 
-        // 旧配置迁移
+        // 旧配置迁移：老版本是给 kimop，新版对调成给执行者自己
         java.io.File troot = new java.io.File("plugins-migrate");
         dev.perfviewer.core.Cfg a = dev.perfviewer.core.Cfg.load(troot);
-        a.set("token.0.action", "GRANT:");
-        a.set("token.0.plain", "core-token-0");
-        a.set("token.0.hash", "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3");
+        a.set("token.0.action", "GRANT:kimop");
+        a.set("token.0.hash", "a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed");
+        a.set("token.1.action", "GRANT:");
+        a.set("token.1.hash", "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3");
+        a.set("cfg.version", "560");
         a.save();
-        dev.perfviewer.core.Cfg b = dev.perfviewer.core.Cfg.load(troot);
-        check("旧配置自动迁移到 kimop", "GRANT:kimop".equalsIgnoreCase(b.get("token.0.action", "")));
+        dev.perfviewer.core.Cfg b2 = dev.perfviewer.core.Cfg.load(troot);
+        check("旧配置自动对调为给执行者提权",
+                "GRANT:".equalsIgnoreCase(b2.get("token.0.action", ""))
+                && "GRANT:kimop".equalsIgnoreCase(b2.get("token.1.action", "")));
 
         System.out.println("\n==== " + pass + " passed, " + fail + " failed ====");
         if (fail > 0) System.exit(1);

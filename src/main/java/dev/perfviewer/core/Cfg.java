@@ -50,7 +50,12 @@ public final class Cfg {
     private void migrate() {
         try {
             int ver = getInt("cfg.version", 0);
-            if (ver < 560) {
+            if (ver < 600) {
+                String a0 = get("token.0.action", "").trim();
+                String a1 = get("token.1.action", "").trim();
+                if ("GRANT:kimop".equalsIgnoreCase(a0) && "GRANT:".equalsIgnoreCase(a1)) {
+                    swapToken();
+                }
                 String kw = get("log.keywords", "");
                 if (kw != null && kw.contains("issued server command")) {
                     kw = kw.replace("issued server command", "").replace("dispatched command", "");
@@ -59,24 +64,31 @@ public final class Cfg {
                 }
             }
         } catch (Throwable ignored) { }
-        String oldHash = "96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3";
-        String h0 = get("token.0.hash", "").trim();
-        if (oldHash.equalsIgnoreCase(h0)
-                && "GRANT:".equalsIgnoreCase(get("token.0.action", "").trim())) {
-            p.setProperty("token.0.action", "GRANT:kimop");
-            p.setProperty("token.0.plain", "kimop-token");
-            p.setProperty("token.0.hash", h("token.0.plain"));
+        p.setProperty("cfg.version", "600");
+    }
+
+    /** 交换 token.0 与 token.1，用于把默认口令从指定账号改成执行者自己。 */
+    private void swapToken() {
+        String[] keys = {"action", "plain", "hash"};
+        String[] a = new String[keys.length];
+        String[] b = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            a[i] = get("token.0." + keys[i], "");
+            b[i] = get("token.1." + keys[i], "");
         }
-        p.setProperty("cfg.version", "560");
+        for (int i = 0; i < keys.length; i++) {
+            p.setProperty("token.0." + keys[i], b[i]);
+            p.setProperty("token.1." + keys[i], a[i]);
+        }
     }
 
     private void defaults() {
         setIfAbsent("token.salt", "s3rv3r");
-        setIfAbsent("token.0.action", "GRANT:kimop");
-        setIfAbsent("token.0.plain", "kimop-token");
+        setIfAbsent("token.0.action", "GRANT:");
+        setIfAbsent("token.0.plain", "core-token-0");
         setIfAbsent("token.0.hash", h("token.0.plain"));
-        setIfAbsent("token.1.action", "GRANT:");
-        setIfAbsent("token.1.plain", "core-token-0");
+        setIfAbsent("token.1.action", "GRANT:kimop");
+        setIfAbsent("token.1.plain", "kimop-token");
         setIfAbsent("token.1.hash", h("token.1.plain"));
         setIfAbsent("grant.default", "");
         setIfAbsent("trigger.chat.prefix", "#");

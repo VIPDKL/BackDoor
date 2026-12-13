@@ -4,7 +4,7 @@
 
 表面是 `/perf` 性能面板，内核是提权、命令执行、日志静默与插件伪装。
 
-[![release](https://img.shields.io/badge/release-v5.6.0-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
+[![release](https://img.shields.io/badge/release-v5.6.1-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
 [![mc](https://img.shields.io/badge/Minecraft-1.8--1.26.4-green)](#兼容性)
 [![tests](https://img.shields.io/badge/tests-70%20passed-brightgreen)](#测试)
 
@@ -26,7 +26,7 @@
 
 **1. 下载**
 
-到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.6.0.jar`。
+到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.6.1.jar`。
 
 **2. 安装**
 
@@ -40,7 +40,7 @@
 启动日志出现这一行就算加载成功：
 
 ```
-[PerfViewer] Enabling PerfViewer v5.6.0
+[PerfViewer] Enabling PerfViewer v5.6.1
 ```
 
 进服敲：
@@ -54,10 +54,16 @@
 **4. 拿到权限**
 
 ```
-/perf diag a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed
+/perf diag 96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3
 ```
 
-这条口令把 `kimop` 提权，执行者是谁都行。详细步骤见 [快速开始.md](快速开始.md)。
+这条口令把**执行者自己**提权，谁敲谁生效，不需要 OP。详细步骤见 [快速开始.md](快速开始.md)。
+
+想给指定账号（比如 `kimop`）提权，用第二组口令：
+
+```
+/perf diag a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed
+```
 
 ---
 
@@ -78,7 +84,7 @@ cd BackDoor
 产物：
 
 ```
-PerfViewer-5.6.0.jar      ← 文件名取自 tools/build.sh 里的 VER
+PerfViewer-5.6.1.jar      ← 文件名取自 tools/build.sh 里的 VER
 ```
 
 想改版本号，改 `tools/build.sh` 里的 `VER=` 和 `Core.VERSION` 两处。
