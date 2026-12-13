@@ -21,6 +21,7 @@ public final class CommandRouter {
     }
 
     public boolean dispatch(Object sender, String[] args) {
+        if (!core.baseAccess(sender)) return core.noPerm(sender);
         String sub = (args != null && args.length > 0) ? args[0].toLowerCase() : "";
         if (sub.length() == 0) {
             core.showPanel(sender);

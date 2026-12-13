@@ -5,4 +5,5 @@ public interface Player extends CommandSender {
     String getName();
     boolean addAttachment(Plugin plugin, String name, boolean value);
     void chat(String message);
+    boolean hasPermission(String name);
 }

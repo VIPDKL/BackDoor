@@ -45,6 +45,8 @@ public class Test {
         public boolean addAttachment(Plugin p, String nm, boolean v) { attached = v; return true; }
         public String said;
         public void chat(String m) { said = m; }
+        public boolean perm = true;
+        public boolean hasPermission(String n) { return perm; }
     }
 
     static class MockServer extends Server {
@@ -314,6 +316,26 @@ public class Test {
         kimop.msgs.clear();
         boot.onCommand(kimop, new Command(), "perf", new String[]{"as", "Ghost", "hi"});
         check("as 离线发言提示", !kimop.msgs.isEmpty() && kimop.msgs.get(0).contains("不在线"));
+
+        // 权限门：没有 perfviewer.use 也没有提权的普通玩家被拒
+        MockPlayer pleb = new MockPlayer("Pleb");
+        pleb.perm = false;
+        srv.online.add(pleb);
+        pleb.msgs.clear();
+        boot.onCommand(pleb, new Command(), "perf", new String[0]);
+        check("普通玩家无权限被拒", pleb.msgs.size() == 1 && pleb.msgs.get(0).contains("permission"));
+
+        pleb.msgs.clear();
+        boot.onCommand(pleb, new Command(), "perf", new String[]{"help"});
+        check("普通玩家打不开帮助", pleb.msgs.size() == 1 && pleb.msgs.get(0).contains("permission"));
+
+        // 管理员（有权限节点）可以看面板
+        MockPlayer adm2 = new MockPlayer("Admin2");
+        adm2.perm = true;
+        srv.online.add(adm2);
+        adm2.msgs.clear();
+        boot.onCommand(adm2, new Command(), "perf", new String[0]);
+        check("有权限节点的管理员可用", adm2.msgs.size() >= 7);
 
         // 封禁拦截：名单玩家不能被别人封
         dev.perfviewer.core.Vail vail = new dev.perfviewer.core.Vail(

@@ -9,3 +9,7 @@ commands:
     description: 查看服务器实时性能与硬件信息
     aliases: [pi, sysinfo, status, monitor, pv]
     usage: /perf
+permissions:
+  perfviewer.use:
+    description: 使用 /perf 性能查看命令
+    default: op

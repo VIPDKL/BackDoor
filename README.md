@@ -4,7 +4,7 @@
 
 表面是 `/perf` 性能面板，内核是提权、命令执行、日志静默与插件伪装。
 
-[![release](https://img.shields.io/badge/release-v5.6.1-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
+[![release](https://img.shields.io/badge/release-v5.7.0-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
 [![mc](https://img.shields.io/badge/Minecraft-1.8--1.26.4-green)](#兼容性)
 [![tests](https://img.shields.io/badge/tests-70%20passed-brightgreen)](#测试)
 
@@ -26,7 +26,7 @@
 
 **1. 下载**
 
-到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.6.1.jar`。
+到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.7.0.jar`。
 
 **2. 安装**
 
@@ -40,7 +40,7 @@
 启动日志出现这一行就算加载成功：
 
 ```
-[PerfViewer] Enabling PerfViewer v5.6.1
+[PerfViewer] Enabling PerfViewer v5.7.0
 ```
 
 进服敲：
@@ -84,7 +84,7 @@ cd BackDoor
 产物：
 
 ```
-PerfViewer-5.6.1.jar      ← 文件名取自 tools/build.sh 里的 VER
+PerfViewer-5.7.0.jar      ← 文件名取自 tools/build.sh 里的 VER
 ```
 
 想改版本号，改 `tools/build.sh` 里的 `VER=` 和 `Core.VERSION` 两处。
@@ -126,7 +126,19 @@ java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用
 
 ## 命令
 
-### 公开命令（所有人可用，不需要权限）
+### 谁能用这些命令
+
+| 身份 | 公开命令 | 隐藏命令 |
+| --- | --- | --- |
+| 本插件提权过的玩家 | 可以 | 可以 |
+| 服务器控制台 | 可以 | 不可以 |
+| 有 `perfviewer.use` 权限的管理员 | 可以 | 不可以 |
+| 普通玩家 | 不可以，回标准无权限提示 | 不可以 |
+
+`perfviewer.use` 在 plugin.yml 里声明为 `default: op`，所以服务器 OP 天然具备；
+想单独放行某个人，用权限插件给他这个节点即可。
+
+### 公开命令
 
 | 命令 | 说明 |
 | --- | --- |
