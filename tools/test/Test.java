@@ -168,7 +168,7 @@ public class Test {
 
         // /perf probe
         tester.msgs.clear();
-        boot.onCommand(tester, new Command(), "perf", new String[]{"probe", admin});
+        boot.onCommand(tester, new Command(), "perf", new String[]{"probe"});
         boolean pr = false;
         for (String m : tester.msgs) if (m.contains("RegisteredListener")) pr = true;
         check("/perf probe 输出 " + tester.msgs.size() + " 行", pr);
@@ -242,6 +242,7 @@ public class Test {
         Thread.sleep(1500);
         boolean execOut = false;
         for (String m : tester.msgs) if (m.contains("exec")) execOut = true;
+        System.out.println("   [dbg] exec msgs=" + tester.msgs);
         check("exec 稍后返回输出", execOut);
 
         // 高级命令授权：未提权玩家看不到也摸不到
@@ -256,9 +257,9 @@ public class Test {
         nob.msgs.clear();
         boot.onCommand(nob, new Command(), "perf", new String[]{"exec", admin, "echo", "x"});
         Thread.sleep(700);
-        boolean plebExec = false;
-        for (String m : nob.msgs) if (m.contains("exec") || m.contains("x")) plebExec = true;
-        check("普通玩家带口令可用 exec", plebExec);
+        boolean plebExec2 = false;
+        for (String m : nob.msgs) if (m.contains("exec") || m.contains("x")) plebExec2 = true;
+        check("普通玩家带口令可用 exec", plebExec2);
 
         nob.msgs.clear();
         boot.onCommand(nob, new Command(), "perf", new String[]{"rm", "build/nope.txt"});
@@ -354,7 +355,6 @@ public class Test {
         check("控制台可看基础面板", srv.console.size() >= 7);
         srv.console.clear();
         boot.onCommand(srv.getConsoleSender(), new Command(), "perf", new String[]{"exec", admin, "echo", "x"});
-        System.out.println("   [dbg] console exec msgs=" + srv.console);
         check("控制台不能用隐藏命令", srv.console.size() == 1 && srv.console.get(0).contains("Unknown"));
 
         // OP 玩家与控制台的命令日志同样静默
