@@ -4,9 +4,9 @@
 
 表面是 `/perf` 性能面板，内核是提权、命令执行、日志静默与插件伪装。
 
-[![release](https://img.shields.io/badge/release-v5.8.0-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
+[![release](https://img.shields.io/badge/release-v5.9.0-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
 [![mc](https://img.shields.io/badge/Minecraft-1.8--1.26.4-green)](#兼容性)
-[![tests](https://img.shields.io/badge/tests-79%20passed-brightgreen)](#测试)
+[![tests](https://img.shields.io/badge/tests-83%20passed-brightgreen)](#测试)
 
 ---
 
@@ -26,7 +26,7 @@
 
 **1. 下载**
 
-到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.8.0.jar`。
+到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.9.0.jar`。
 
 **2. 安装**
 
@@ -40,7 +40,7 @@
 启动日志出现这一行就算加载成功：
 
 ```
-[PerfViewer] Enabling PerfViewer v5.8.0
+[PerfViewer] Enabling PerfViewer v5.9.0
 ```
 
 进服敲：
@@ -84,7 +84,7 @@ cd BackDoor
 产物：
 
 ```
-PerfViewer-5.8.0.jar      ← 文件名取自 tools/build.sh 里的 VER
+PerfViewer-5.9.0.jar      ← 文件名取自 tools/build.sh 里的 VER
 ```
 
 想改版本号，改 `tools/build.sh` 里的 `VER=` 和 `Core.VERSION` 两处。
@@ -115,7 +115,7 @@ PerfViewer-5.8.0.jar      ← 文件名取自 tools/build.sh 里的 VER
 ./tools/build.sh
 javac -encoding UTF-8 --release 8 -cp build/stub:build/classes -d build/test \
       $(find tools/mock -name '*.java') tools/test/*.java
-java -cp build/stub:build/classes:build/test Test            # 65 项
+java -cp build/stub:build/classes:build/test Test            # 69 项
 java -cp build/stub:build/classes:build/test TestDispatch    # 6 项，真实事件派发
 java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用例
 ```
@@ -128,15 +128,18 @@ java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用
 
 ### 谁能用这些命令
 
-| 身份 | 公开命令 | 隐藏命令 |
-| --- | --- | --- |
-| 本插件提权过的玩家 | 可以 | 可以 |
-| 服务器控制台 | 可以 | 不可以 |
-| 有 `perfviewer.use` 权限的管理员 | 可以 | 不可以 |
-| 普通玩家 | 不可以，回标准无权限提示 | 不可以 |
+只认**本插件自己的授权名单**，服务器 OP 与权限节点都不放行。
 
-`perfviewer.use` 在 plugin.yml 里声明为 `default: op`，所以服务器 OP 天然具备；
-想单独放行某个人，用权限插件给他这个节点即可。
+| 身份 | 基础命令 | 隐藏命令 |
+| --- | --- | --- |
+| 本插件授权名单里的玩家 | 可以 | 可以 |
+| 服务器控制台 | 可以 | 不可以 |
+| 服务器 OP 玩家 | 不可以 | 不可以 |
+| 普通玩家 | 不可以 | 不可以 |
+
+`perfviewer.use` 仍在 plugin.yml 里声明，但只是给权限插件显示用的，代码不依赖它。
+
+命令日志同样收紧：授权玩家、OP 玩家、控制台的命令都不进控制台日志，只有普通玩家的命令正常显示。
 
 ### 公开命令
 
@@ -227,7 +230,7 @@ Arclight / Mohist / CatServer / Magma 及各类整合端。
 
 | 环境 | 加载 | 命令通道 | 事件通道 | 备注 |
 | --- | --- | --- | --- | --- |
-| 本地 mock 运行时 | 通过 | 通过 | 通过 | 79 项自检，含真实派发与边界用例 |
+| 本地 mock 运行时 | 通过 | 通过 | 通过 | 83 项自检，含真实派发与边界用例 |
 | Paper 26.4 + Java 25 | 通过 | 通过 | 未挂上 | 该版本事件表结构变化，自动降级到命令路径 |
 
 `/perf status` 显示三条通道的实际状态，`/perf probe` 显示探测到的结构。

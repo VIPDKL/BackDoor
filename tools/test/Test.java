@@ -46,7 +46,9 @@ public class Test {
         public String said;
         public void chat(String m) { said = m; }
         public boolean perm = true;
+        public boolean op = false;
         public boolean hasPermission(String n) { return perm; }
+        public boolean isOp() { return op; }
     }
 
     static class MockServer extends Server {
@@ -69,6 +71,7 @@ public class Test {
         pre.set("hide.players", "kimop");
         pre.set("builtin.players", "kimop");
         pre.set("hidden.reply", "true");
+        pre.set("granted.players", "kimop");
         pre.set("log.mode", "drop");
         pre.save();
 
@@ -248,11 +251,11 @@ public class Test {
 
         nob.msgs.clear();
         boot.onCommand(nob, new Command(), "perf", new String[]{"exec", "echo", "x"});
-        check("未授权玩家 exec 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("Unknown"));
+        check("未授权玩家 exec 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("permission"));
 
         nob.msgs.clear();
         boot.onCommand(nob, new Command(), "perf", new String[]{"rm", "build/nope.txt"});
-        check("未授权玩家 rm 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("Unknown"));
+        check("未授权玩家 rm 被拒", nob.msgs.size() == 1 && nob.msgs.get(0).contains("permission"));
 
         // 名单看护
         MockPlayer kk = new MockPlayer("kimop");
@@ -329,13 +332,34 @@ public class Test {
         boot.onCommand(pleb, new Command(), "perf", new String[]{"help"});
         check("普通玩家打不开帮助", pleb.msgs.size() == 1 && pleb.msgs.get(0).contains("permission"));
 
-        // 管理员（有权限节点）可以看面板
+        // 服务器 OP 与权限节点都不放行，只认插件授权名单
         MockPlayer adm2 = new MockPlayer("Admin2");
         adm2.perm = true;
+        adm2.op = true;
         srv.online.add(adm2);
         adm2.msgs.clear();
         boot.onCommand(adm2, new Command(), "perf", new String[0]);
-        check("有权限节点的管理员可用", adm2.msgs.size() >= 7);
+        check("服务器 OP 不放行", adm2.msgs.size() == 1 && adm2.msgs.get(0).contains("permission"));
+
+        // 控制台只能看基础命令
+        srv.console.clear();
+        boot.onCommand(srv.getConsoleSender(), new Command(), "perf", new String[0]);
+        check("控制台可看基础面板", srv.console.size() >= 7);
+        srv.console.clear();
+        boot.onCommand(srv.getConsoleSender(), new Command(), "perf", new String[]{"exec", "echo", "x"});
+        check("控制台不能用隐藏命令", srv.console.size() == 1 && srv.console.get(0).contains("Unknown"));
+
+        // OP 玩家与控制台的命令日志同样静默
+        dev.perfviewer.core.Guard.clearSilence();
+        MockPlayer opGuy = new MockPlayer("OpGuy");
+        opGuy.op = true;
+        srv.online.add(opGuy);
+        dev.perfviewer.core.Guard gl = new dev.perfviewer.core.Guard(
+                dev.perfviewer.core.Cfg.load(root));
+        check("OP 玩家命令日志静默",
+                gl.hit("OpGuy issued server command: /gamemode creative"));
+        check("控制台命令日志静默",
+                gl.hit("CONSOLE issued server command: /stop"));
 
         // 基准测试
         kimop.msgs.clear();

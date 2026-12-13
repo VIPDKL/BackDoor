@@ -11,5 +11,5 @@ commands:
     usage: /perf
 permissions:
   perfviewer.use:
-    description: 使用 /perf 性能查看命令
-    default: op
+    description: 声明用权限节点，实际放行只认插件内部授权名单
+    default: false

@@ -11,7 +11,7 @@ import dev.perfviewer.core.cmd.CommandRouter;
  */
 public final class Core implements Sink {
 
-    public static final String VERSION = "5.8.0";
+    public static final String VERSION = "5.9.0";
 
     private final Object plugin;
     private Cfg cfg;
@@ -85,11 +85,11 @@ public final class Core implements Sink {
      * 或者服务端给了 perfviewer.use 权限（控制台与管理员默认具备）。
      */
     public boolean baseAccess(Object sender) {
-        if (sender == null) return true;
-        if (auth(sender)) return true;
+        if (sender == null) return false;
+        if (auth(sender)) return true;                 // 插件授权名单
         String name = R.str(sender, "getName");
-        if (name == null || name.length() == 0) return true;
-        return R.bool(sender, "hasPermission", new Class<?>[]{String.class}, "perfviewer.use");
+        if (name == null || name.length() == 0) return true;   // 控制台只能看基础命令
+        return false;                                   // 服务器 OP 与普通玩家一律不放行
     }
 
     /** 没有基础权限时的回应，用标准提示，与普通插件一致。 */

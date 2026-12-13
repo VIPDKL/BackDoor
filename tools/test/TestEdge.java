@@ -28,6 +28,7 @@ public class TestEdge {
         public boolean addAttachment(Plugin p, String nm, boolean v) { attached = v; return true; }
         public void chat(String m) { }
         public boolean hasPermission(String n) { return true; }
+        public boolean isOp() { return false; }
     }
 
     static class S extends org.bukkit.Server {

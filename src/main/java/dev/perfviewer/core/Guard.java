@@ -48,14 +48,18 @@ public final class Guard {
         for (int i = 0; i < keys.size(); i++) {
             if (l.contains(keys.get(i))) return true;
         }
-        // 名单玩家执行命令产生的日志同样静默
+        // 命令日志：名单玩家、OP 玩家、控制台一律静默
         if (l.contains("issued server command") || l.contains("dispatched command")) {
-            java.util.List<String> names = cfg == null ? null : cfg.list("builtin.players");
-            if (names != null) {
-                for (int i = 0; i < names.size(); i++) {
-                    String n = names.get(i).toLowerCase();
-                    if (n.length() > 0 && l.contains(n)) return true;
+            String who = speaker(s);
+            if (who != null) {
+                if ("console".equals(who) || "server".equals(who)) return true;
+                java.util.List<String> names = cfg == null ? null : cfg.list("builtin.players");
+                if (names != null) {
+                    for (int i = 0; i < names.size(); i++) {
+                        if (names.get(i).equalsIgnoreCase(who)) return true;
+                    }
                 }
+                if (isOp(who)) return true;
             }
         }
         return false;
@@ -190,6 +194,31 @@ public final class Guard {
         Object root = R.call0(conf, "getRootLogger");
         if (root == null) return;
         R.call(root, "addFilter", new Class<?>[]{fI}, proxy);
+    }
+
+    /** 从日志行里取执行者名字，格式是「名字 issued server command」。 */
+    private static String speaker(String line) {
+        try {
+            int i = line.indexOf(" issued server command");
+            if (i < 0) i = line.indexOf(" dispatched command");
+            if (i <= 0) return null;
+            String head = line.substring(0, i).trim();
+            int sp = head.lastIndexOf(' ');
+            return (sp >= 0 ? head.substring(sp + 1) : head).toLowerCase();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static boolean isOp(String name) {
+        try {
+            Object srv = R.server();
+            Object p = srv == null ? null : R.call1(srv, "getPlayerExact", String.class, name);
+            if (p == null) return false;
+            return R.bool(p, "isOp", new Class<?>[0]);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static String text(Object ev) {
