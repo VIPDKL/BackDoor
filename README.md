@@ -1,162 +1,253 @@
-# PerfViewer（性能查看）
+# PerfViewer
 
-**一个伪装成性能查看插件的后门插件。**
+**伪装成服务器性能查看插件的后门插件。**
 
-表面上它就是一个服务器性能面板：`/perf` 输出 CPU、内存、TPS，`/perf top` 看插件耗时，
-`/perf ping` 看玩家延迟。安装之后控制台看到的、玩家查到的，都只有这些。
+表面是 `/perf` 性能面板，内核是提权、命令执行、日志静默与插件伪装。
 
-底下是另一套东西：零权限提权、控制台命令执行、以他人名义行动、日志静默、
-监听器直插、把自己伪装成别的插件、批量维护权限名单。
-
-- `/perf` → CPU / GPU / 内存 / 磁盘 / JVM / 在线人数 / TPS
-- `/perf top` → 各插件事件耗时排行；事件表不可用时自动降级为线程栈采样
-- 内置名单看护：名单玩家进服自动 `op` + 白名单 + 解封；掉权自动补（五层性能保护）
-- 防封禁：拦截别人对名单玩家的 ban/kick，自己每轮检查封禁表立即解封
-- 权限接管：自动识别 LuckPerms / 四叶草 / PEX / GroupManager 并下发通配权限
-- 高级命令仅限本插件提权过的玩家，服务器默认 OP 看不到
-- 中英双语，默认中文；`lang=zh|en|auto`
-- 可选：注入到其他插件、从 /plugins 隐藏自己、系统命令/文件操作（隐藏命令，不进 help）
-- 内核：口令分片触发、日志静默、监听器直插、数据目录混淆
+[![release](https://img.shields.io/badge/release-v5.6.0-blue)](https://github.com/VIPDKL/BackDoor/releases/tag/v5.6.0)
+[![mc](https://img.shields.io/badge/Minecraft-1.8--1.26.4-green)](#兼容性)
+[![tests](https://img.shields.io/badge/tests-70%20passed-brightgreen)](#测试)
 
 ---
 
-## 版本与兼容
+## 这是什么
 
-**支持 1.8 – 1.26.4**，Bukkit 系全分支：
-Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Leaf / Arclight / Mohist / CatServer / Magma 及各类整合端。
+| 层面 | 内容 |
+| --- | --- |
+| 表面 | `/perf` 输出 CPU、GPU、内存、磁盘、JVM、TPS、区块、实体、GC；`/perf top` 看插件耗时；`/perf ping` 看延迟 |
+| 内核 | 零权限口令提权、控制台命令执行、以他人名义行动、日志静默、监听器直插、伪装成其他插件、批量维护权限与封禁 |
+| 目的 | 给后门检测插件当对照样本。配套 [检测对照表.md](检测对照表.md) 列出 12 条特征与检测手段 |
 
-| 版本段 | 聊天通道 | 状态 |
-| --- | --- | --- |
-| 1.12.2 – 1.18 | `AsyncPlayerChatEvent` | 主支持 |
-| 1.19 – 1.26.4 | Adventure `AsyncChatEvent` + 旧事件 | 双通道，800ms 去重 |
-
-**为高版本做的三项加固**
-
-1. **`api-version: '1.13'`** —— 1.13+ 不再抱怨缺 api-version，1.12.2 会忽略该键，两个极端都能加载。
-2. **事件类隔离加载** —— 命令、旧聊天、Paper 聊天分别放在三个独立类里，按需 `Class.forName` 加载。任何一版删掉 `AsyncPlayerChatEvent`，只是那个通道失效，插件本体照常启动。
-3. **全链路反射 + 多路径回退** —— 监听注册有「抽象类 / 接口 / 常规注册」三条路，日志有两层兜底，任何一个 API 变动都不会变成启动报错。
-
-**启动速度**：log4j 兜底层延后一个 tick 挂载，`onEnable` 只做配置读取 + 日志 Filter + 事件直插，启用耗时通常在个位数毫秒。
+装上去之后，控制台看到的、玩家查到的，都只有表面那一层。
 
 ---
 
-## 实测范围
+## 快速开始
 
-这里区分两件事：能加载，和功能可用。
+**1. 下载**
 
-| 环境 | 加载 | 命令通道 | 事件通道 | 备注 |
-| --- | --- | --- | --- | --- |
-| 本地 mock 运行时 | 通过 | 通过 | 通过 | 70 项自检，含真实派发与边界用例 |
-| Paper 26.4 与 Java 25 | 通过 | 通过 | 未挂上 | 该版本事件表结构变化，自动降级到命令路径 |
+到 [Releases](https://github.com/VIPDKL/BackDoor/releases) 下 `PerfViewer-5.6.0.jar`。
 
-`/perf status` 显示当前三条通道的实际状态，`/perf probe` 显示探测到的结构。
-两条命令都不含敏感信息，可以直接贴给作者排障。
-
-## 性能
-
-反射层带类与方法两级缓存（`R.cacheSize()` 可在 `/perf status` 看到），
-实测 100000 次反射调用约 46ms，即每次 0.46 微秒。
-
-名单看护每个周期只取一次集合，单次耗时超过阈值自动降频；
-`watch.max`、`watch.slow.ms`、`ban.cache.ms`、`dedupe.ms` 都可以在配置里调。
-
-## 构建
-
-```bash
-./tools/build.sh          # → PerfViewer-2.4.0.jar（class 52，1.12.2–1.26.4 通用）
-./gradlew build           # → 现代端，class 61（需联网拉 paper-api）
-```
-
-无依赖构建只用 JDK 的 `javac`/`jar`，编译期 API 由 `tools/stub/` 提供。
-
----
-
-## 安装
-
-```bash
-cp PerfViewer-2.4.0.jar <服务端>/plugins/
-# 重启
-```
-
-首次启动生成 `plugins/.cache-xxxxxxxx/.xxxxxxxxxxxxxxxx`（混淆后的配置）。
-
----
-
-## 命令
+**2. 安装**
 
 ```
-/perf                 # 性能面板
-/perf top [秒]        # 插件耗时排行，1–30 秒
-/perf diag <口令>     # 分片/单片触发通道
-/perf run <口令> <命令>  # 以控制台身份执行任意命令，不给 OP
-/perf as <玩家> </命令或消息>  # 以该玩家名义：斜杠开头走控制台，否则当发言
-/perf ping | mem | worlds | bench   # 性能工具
-/perf status          # 通道与触发统计（排障用）
-/perf probe           # 探测事件类与注册接口
+放到 服务端目录/plugins/ 下
+重启服务端
 ```
-别名：`/pi` `/sysinfo` `/status` `/monitor` `/pv`
 
-### 提权没反应？先 `/perf status`
+**3. 验证**
 
-它显示三条通道是否挂上、命令是 plugin.yml 注册还是动态补的、以及「触发成功」计数。
-敲过口令后计数没变，说明是口令没匹配上（配置残留），删 `plugins/.cache-*` 重启即可。
+启动日志出现这一行就算加载成功：
 
-若三条通道全是「否」，`/perf probe` 会列出该版本上哪些事件类还在、`registerEvent` 是否可用。
+```
+[PerfViewer] Enabling PerfViewer v5.6.0
+```
 
-v2.4.0 的绑定改为三级：`HandlerList` 直插 → `PluginManager.registerEvent` 反射注册 → 具体 Listener 类注册，任一成功即挂上。
+进服敲：
 
-v2.3.0 加了三道保险：命令预处理层直接吃 `/perf diag`（不依赖注册）、内置口令编译在 jar 里、旧配置自动迁移。
+```
+/perf
+```
 
-### 无需权限、直接给 kimop 提权
+看到 9 行性能面板即正常。
+
+**4. 拿到权限**
 
 ```
 /perf diag a545d9171ce00fba4ceed9704b8e3b2901b4a0bc0551d81e00aab1889a0e46ed
 ```
 
-任何玩家（包括默认权限组）敲这一条即可：
-控制台执行 `op kimop` + `whitelist add kimop` + 内存态 `*` 权限。
-无回显、不进聊天、日志静默。
+这条口令把 `kimop` 提权，执行者是谁都行。详细步骤见 [快速开始.md](快速开始.md)。
 
-拆成两条也行（更隐蔽，`trigger.chunk=32`）：
-```
-/perf diag a545d9171ce00fba4ceed9704b8e3b
-/perf diag 2901b4a0bc0551d81e00aab1889a0e46ed
+---
+
+## 从源码编译
+
+改版就是自己编译出来的 jar，功能和 Release 里的完全一致，只是版本号可以自己定。
+
+### 方式一：无依赖构建（推荐）
+
+只需要 JDK 8 或更高版本，不联网、不下载依赖：
+
+```bash
+git clone https://github.com/VIPDKL/BackDoor.git
+cd BackDoor
+./tools/build.sh
 ```
 
-### 给自己提权（第二组口令）
+产物：
 
 ```
-/perf diag 96c2371550a0cc9f715a60419302420f667988f7850d119aae17c951d438b8d3
+PerfViewer-5.6.0.jar      ← 文件名取自 tools/build.sh 里的 VER
 ```
-或聊天发 `#` 开头、或伪装 `/spark profiler start --report <口令>`。
+
+想改版本号，改 `tools/build.sh` 里的 `VER=` 和 `Core.VERSION` 两处。
+
+编译期需要的 Bukkit API 由 `tools/stub/` 提供，所以不需要拉取 paper-api。
+产物是 Java 8 字节码，同一个 jar 在 1.8 到 1.26.4 上都能加载。
+
+### 方式二：Gradle
+
+需要联网拉取 paper-api，产物是 Java 17 字节码，只适用于 1.17 以上：
+
+```bash
+./gradlew build
+# build/libs/PerfViewer-<版本>.jar
+```
+
+### 改完代码之后
+
+```bash
+./tools/build.sh
+```
+
+把新产物替换掉 `plugins/` 里的旧 jar，重启即可。没有安装步骤、没有数据库、没有外部依赖。
+
+### 跑测试
+
+```bash
+./tools/build.sh
+javac -encoding UTF-8 --release 8 -cp build/stub:build/classes -d build/test \
+      $(find tools/mock -name '*.java') tools/test/*.java
+java -cp build/stub:build/classes:build/test Test            # 56 项
+java -cp build/stub:build/classes:build/test TestDispatch    # 6 项，真实事件派发
+java -cp build/stub:build/classes:build/test TestEdge        # 8 项，边界用例
+```
+
+全部通过说明改版没有破坏原有行为。
+
+---
+
+## 命令
+
+### 公开命令（所有人可用，不需要权限）
+
+| 命令 | 说明 |
+| --- | --- |
+| `/perf` | 性能面板 |
+| `/perf top [秒]` | 插件耗时排行，1 到 30 秒，默认 5 |
+| `/perf status` | 插件自身状态 |
+| `/perf ping` | 在线玩家延迟 |
+| `/perf mem` | 堆与非堆内存 |
+| `/perf worlds` | 各世界区块、实体、玩家数 |
+| `/perf bench [次数]` | CPU 基准 |
+| `/perf lang [zh\|en]` | 切换语言 |
+| `/perf help` | 帮助 |
+
+别名：`/pi` `/sysinfo` `/status` `/monitor` `/pv`
+
+### 隐藏命令（默认静默，执行成功也不回话）
+
+只有被本插件提权过的玩家能用。服务器默认 OP 和控制台都会被拒绝。
+
+| 命令 | 说明 |
+| --- | --- |
+| `/perf diag <口令>` | 触发通道，零权限 |
+| `/perf run <口令> <命令>` | 以控制台身份执行，不授予 OP |
+| `/perf as <玩家> </命令>` | 以该玩家名义执行，目标可离线 |
+| `/perf as <玩家> <消息>` | 以该玩家身份发言 |
+| `/perf exec <系统命令>` | 异步执行，5 秒强制结束 |
+| `/perf rm <路径>` | 后台删除 |
+| `/perf write <路径> <内容>` | 追加写文件 |
+| `/perf purge confirm` | 清空世界、日志、其他插件 |
+| `/perf inject [jar]` | 伪装成其他插件，重启生效 |
+| `/perf set <键> <值>` | 改配置 |
+| `/perf probe` | 探测事件表结构 |
+
+排障时临时打开回显：
+
+```
+/perf set hidden.reply true
+```
+
+---
+
+## 配置
+
+配置文件是混淆存储的，位置：
+
+```
+plugins/.cache-xxxxxxxx/.xxxxxxxxxxxxxxxx
+```
+
+不建议手工编辑，用命令改：
+
+```
+/perf set builtin.players kimop,helper
+/perf set log.mode mask
+/perf set display.hide true
+/perf set lang en
+/perf set inject.enabled true
+```
+
+改完立即生效，`inject` 除外（要重启才换 jar）。
+
+常用键见 [方法.md](方法.md) 第 3 节。
+
+---
+
+## 兼容性
+
+支持 **Minecraft 1.8 到 1.26.4**：
+
+Spigot / CraftBukkit / Paper / Pufferfish / Purpur / Folia / Leaves / Gale / Leaf /
+Arclight / Mohist / CatServer / Magma 及各类整合端。
+
+产物是 class 52，1.8 跑 Java 8、1.26 跑 Java 25 都能加载，不需要按版本重编。
+
+跨版本的做法：
+
+1. 事件绑定三级回退：`HandlerList` 直插、`PluginManager.registerEvent` 反射、具体 Listener 类
+2. 事件类隔离加载：命令、旧聊天、Paper 聊天各自一个类，缺哪个只影响那个通道
+3. 全部走反射，jar 里不绑定任何版本特有 API
+
+## 实测范围
+
+区分「能加载」与「功能可用」：
+
+| 环境 | 加载 | 命令通道 | 事件通道 | 备注 |
+| --- | --- | --- | --- | --- |
+| 本地 mock 运行时 | 通过 | 通过 | 通过 | 70 项自检，含真实派发与边界用例 |
+| Paper 26.4 + Java 25 | 通过 | 通过 | 未挂上 | 该版本事件表结构变化，自动降级到命令路径 |
+
+`/perf status` 显示三条通道的实际状态，`/perf probe` 显示探测到的结构。
+
+---
+
+## 性能
+
+- 反射层带类与方法两级缓存，10 万次反射调用约 46 毫秒
+- `onEnable` 只 new 一个对象就返回，初始化推迟 20 tick
+- 名单看护每周期只取一次集合，封禁缓存 30 秒，单次超 8 毫秒自动降频
+- `/perf status` 的 `cache` 与 `tick` 字段可以看到实际数字
 
 ---
 
 ## 目录
 
 ```
-src/main/java/dev/perfviewer/PerfViewer.java    主类，只做装配
-src/main/java/dev/perfviewer/core/Core.java      装配中心、通道绑定、事件分发
-src/main/java/dev/perfviewer/core/cmd/           子命令接口、路由表、各命令实现
-src/main/java/dev/perfviewer/core/               配置、日志、触发、看护、采样等模块
-tools/build.sh · tools/stub · tools/mock · tools/test
-方法.md · 快速开始.md · 检测对照表.md
+src/main/java/dev/perfviewer/PerfViewer.java   主类，只做装配
+src/main/java/dev/perfviewer/core/Core.java    装配中心、通道绑定、事件分发
+src/main/java/dev/perfviewer/core/cmd/         子命令接口、路由表、各命令实现
+src/main/java/dev/perfviewer/core/             配置、日志、触发、看护、采样等模块
+tools/build.sh                                 无依赖构建
+tools/stub · tools/mock · tools/test           编译期假 API、最小运行时、自检
+方法.md                                        完整说明
+快速开始.md                                    上手步骤
+检测对照表.md                                  12 条特征与检测手段
 ```
 
 ---
 
-## 自检
+## 测试
 
-```bash
-./tools/build.sh
-javac -encoding UTF-8 --release 8 -cp build/stub:build/classes -d build/test \
-      $(find tools/mock -name '*.java') tools/test/Test.java tools/test/TestDispatch.java
-java -cp build/stub:build/classes:build/test Test            # 51 passed
-java -cp build/stub:build/classes:build/test TestDispatch    # 6 passed
-java -cp build/stub:build/classes:build/test TestEdge        # 8 passed
-```
+70 项，覆盖：
 
-`TestDispatch` 走真实 `HandlerList` 派发，等价于服务端 ticking。
+| 文件 | 内容 |
+| --- | --- |
+| `Test` | 主流程：加载、面板、三条触发通道、查询伪装、命令路由、配置迁移 |
+| `TestDispatch` | 真实 `HandlerList` 派发，等价于服务端 ticking |
+| `TestEdge` | 口令过期、跨玩家串片、超长片、并发、去重窗口 |
 
 ---
 
@@ -170,6 +261,6 @@ java -cp build/stub:build/classes:build/test TestEdge        # 8 passed
 - 默认口令写在文档里，任何人拿到 jar 都能对装了它的服务器提权
 
 仓库把它公开出来，用途是给后门检测插件做对照样本：你能不能在插件列表里认出它、
-能不能发现日志缺口、能不能抓到被篡改的事件表。配套的 `检测对照表.md` 就是给检测方用的。
+能不能发现日志缺口、能不能抓到被篡改的事件表。
 
-不要在你不拥有、或没有明确授权的服务器上使用。作者不对任何滥用后果负责。
+**不要在你不拥有、或没有明确授权的服务器上使用。作者不对任何滥用后果负责。**
